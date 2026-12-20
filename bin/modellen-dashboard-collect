@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Collector voor het modellen-dashboard - draait onder de VIBE-python
-# (OIDC-route heeft vibe.core.platform_auth nodig), zelfde patroon als speedcheck4.
+# (OIDC-route heeft vibe.core.platform_auth nodig).
 #
 # De vibe-python wordt robust gevonden: via PATH (vibe), anders via de bekende
 # uv-tool-locatie (werkt ook vanuit een kale dock-omgeving zonder PATH).
@@ -8,7 +8,7 @@
 # Gebruik: modellen-dashboard-collect [--state-dir DIR] [--routes catalog,api,oidc] [--refresh-prices] [--quick]
 set -euo pipefail
 
-# Optioneel: zelfde env-bestand als speedcheck4 (bevat keys; wordt hier alleen gesourced, nooit gelogd)
+# Optioneel: lokale env-bron buiten de repo (bevat keys; alleen gesourced, nooit gelogd)
 [ -f "$HOME/.config/mistral/env" ] && . "$HOME/.config/mistral/env"
 export MISTRAL_API_KEY MISTRAL_BUDGET_KEY 2>/dev/null || true
 

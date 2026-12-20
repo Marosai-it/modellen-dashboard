@@ -9,7 +9,7 @@ Last updated: 2026-12-20
 
 ## Harde regels
 
-1. **Geen secrets in git, logs, snapshots of screenshots.** `.env` staat in `.gitignore` en wordt nooit gelezen door agents (ook niet "om te testen"). Credentials gaan via env (`MISTRAL_BUDGET_KEY`/`MISTRAL_API_KEY`) of Vibe-OIDC (`mistral_route.py`). Check vóór elke commit: `git diff --cached` bevat geen key-materiaal.
+1. **Geen secrets in git, logs, snapshots of screenshots.** `.env` staat in `.gitignore` en wordt nooit gelezen door agents (ook niet "om te testen"). Credentials voor modelroutes gaan via env (`MISTRAL_BUDGET_KEY`/`MISTRAL_API_KEY`) of Vibe-OIDC (`mistral_route.py`). De launcher kan daarnaast een lokaal beheerde env-bron buiten de repo laden; agenten lezen die bron nooit. Voor budgetdata geldt uitsluitend de aparte budgetcredential of OIDC, niet de algemene API-key-fallback. Check vóór elke commit: `git diff --cached` bevat geen key-materiaal.
 2. **Read-only naar Mistral.** De app/collector doet nóóit POST/PUT/DELETE tegen de API. Alleen GET (`/v1/models`, catalogus, pricing-docs).
 3. **Tests zijn de spec.** Schrijf/uitbreid tests vóór of mét code. Nooit een bestaande test aanpassen om groen te krijgen.
 4. **Eén work order per commit**, max diff ~500 lines; ref in commit message (`WO-1.2: ...`).

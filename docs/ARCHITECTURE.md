@@ -12,31 +12,36 @@ src/modellen_dashboard/
 ├── sources.py                  per-route model-ID's: api (env key), oidc (Vibe), catalog cache
 ├── prices.py                   prijzen laden/ refreshen (data/prices.json + docs.mistral.ai)
 ├── history.py                  snapshot-diff → events (new/removed/price-change)
-├── model.py                    datamodel: ModelInfo, Snapshot, HistoryEvent
+├── model.py                    datamodel: ModelInfo, Snapshot, HistoryEvent (schema v3)
+├── readstate.py                geleerde event-ID's en prune (read.json)
+├── lifespan.py                 levensduur en flapping per alias
+├── view.py                     pure presentatie: rijen, summaries, details en prijsreeksen
+├── detail_view.py              GTK modeldetail-dialoog en prijs-stapgrafiek
 ├── settings.py                 private, niet-geheime UI-voorkeuren (thema)
+├── updater.py                  git update via expliciete remote en huidige branch
 ├── app.py                      GTK4/Adw UI (system python3) + --dump (headless/CLI)
 ├── gtk_view.py                 herbruikbare GTK-componenten en tabellen
 ├── style.css                   zes semantische licht/donker-tokens via root-classes
-└── __main__.py                 `python3 -m modellen_dashboard.app`
+└── __main__.py                 `python3 -m modellen_dashboard`
 data/prices.json                gecachte prijzen (source + last_updated per entry)
 tests/                          pytest: diff/history/prices parsing/snapshot schema
-systemd/                        user units: collector timer (elke 5 min)
+systemd/                        user units: collect (5 min), quick (30 s), prices (dagelijks)
 ```
 
 ## Twee interpreters — dit is expres
 
 | Proces | Interpreter | Waarom |
 |---|---|---|
-| collector | **vibe-python** (`~/.local/share/uv/tools/mistral-vibe/bin/python`, val terug op `python3` met `import vibe`) | OIDC-route gebruikt `vibe.core.platform_auth` / `CliOidcPlatformCredentialProvider` (zelfde patroon als `~/.local/bin/speedcheck4`) |
+| collector | **vibe-python** (`~/.local/share/uv/tools/mistral-vibe/bin/python`, val terug op `python3` met `import vibe`) | OIDC-route gebruikt `vibe.core.platform_auth` / `CliOidcPlatformCredentialProvider` via de bestaande credentialroute |
 | UI | **system python3** | heeft pygobject/GTK4 (`gi`); de vibe-python heeft geen `gi` |
 
-De UI leest alleen JSON-snapshots uit de state-dir — nooit live credentials. De collector is het enige proces dat credentials aanraakt, via `~/.local/lib/mistral_route.py` (hergebruik, niet kopiëren).
+De UI leest alleen lokale JSON-state (snapshots, history, read-state en settings) uit de state-dir — nooit live credentials. De collector is het enige proces dat credentials aanraakt, via `~/.local/lib/mistral_route.py` (hergebruik, niet kopiëren). De launcher kan daarnaast een lokaal beheerde env-bron buiten de repo laden; agenten lezen die bron nooit.
 
 ## Dataflow
 
 ```
 collector (vibe-python)
-  ├─ sources.catalog_models()   → ~/.vibe/model_catalog_cache.json (read-only; per-credential entries)
+  ├─ sources.catalog_entries()  → ~/.vibe/model_catalog_cache.json (read-only; per-credential entries)
   ├─ sources.api_models()       → GET /v1/models met MISTRAL_BUDGET_KEY|MISTRAL_API_KEY (via mistral_route)
   ├─ sources.oidc_models()      → GET /v1/models via Vibe OIDC (via mistral_route)
   ├─ history: diff vs vorige snapshot → events (model_new / model_removed / price_changed)
@@ -44,19 +49,23 @@ collector (vibe-python)
   └─ `--quick`: alleen /v1/models api+oidc — voor de 30 s systemd-timer (vangt kortlevende aliases)
 
 UI (system python3, GTK4)
-  ├─ leest state-dir/latest.json + history.json
+  ├─ leest state-dir/latest.json + history.json + read.json + settings.json
   ├─ auto-refresh elke 5 min: spawnt collector via bin/modellen-dashboard-collect (subprocess)
-  └─ rendert tabel + "nieuw/verdwenen" + prijzen; --dump print platte tabel (headless/CI)
+  └─ rendert tabellen, events, modeldetails en prijs-historiek; --dump print een platte tabel (headless/CI)
 ```
 
 ## State-dir (buiten de repo, zoals mistral-model-watch)
 
 `~/.local/state/modellen-dashboard/`
 
-- `latest.json` — meest recente snapshot (schema versie 2; v1 migreert bij laden)
+- `latest.json` — meest recente snapshot (schema versie 3; v1/v2 migreren bij laden)
 - `snapshots/<ts>.json` — history (geroteerd, max 500 bestanden)
-- `history.json` — eventlog: `{ts, route, event, model, detail}`
+- `history.json` — eventlog: `{ts, route, event, model, detail, id, window}`
+- `history-archive.jsonl` — geroteerde events (append-only archief)
+- `read.json` — geleerde event-ID's, gepruned tegen actuele history-ID's
 - `settings.json` — niet-geheime UI-voorkeur voor thema (versie 1: `system`, `light` of `dark`)
+- `collector.log` — alleen de laatste collectorrun (0600)
+- `.collect.lock` — serialisatie van de collector (0600)
 
 State-directories worden geforceerd op mode 0700 en state-bestanden op 0600. `load_previous()` kiest de nieuwste genummerde snapshot met een geparste timestamp ouder dan `latest.json`; ook als latest zelf geen genummerd bestand heeft (change-only). Ongeldige JSON-vormen worden als lege state of route-error behandeld. Afzonderlijke corrupte history/model-entries worden overgeslagen als er geldige entries overblijven; een volledig corrupte `history.json` of `latest.json` wordt nooit stilzwijgend overschreven — de collector stopt met een error om dataverlies te voorkomen.
 
@@ -68,8 +77,8 @@ State-directories worden geforceerd op mode 0700 en state-bestanden op 0600. `lo
 - `updater.py`: `update_repo()` kiest expliciet `origin` (of de eerste remote) en de huidige branch, zodat `git pull --ff-only` ook zonder upstream-config werkt. Een detached HEAD geeft een vaste veilige fout. Meldingen bevatten geen ruwe git-output, zodat remote-URLs, credentials en lokale paden niet in de UI terechtkomen.
 - `lifespan.py`: `compute_lifespans(history, latest) -> list[LifespanRow]` — per alias: status, first/last, appearances, removals, flapping (≥2 nieuw én ≥1 weg), duur, per-route first_seen. Tab 'Levensduur' in de UI.
 - `model.py` (schema v3 sinds 2026-12-20): `ModelInfo(..., route_first_seen: dict[route, ts])`, `Snapshot(version=3, ts, prev_ts, models, routes_ok, routes_error, routes_checked, routes_with_prior_data)`. Versies 1, 2 en 3 worden geaccepteerd via `SUPPORTED_SNAPSHOT_VERSIONS`; ontbrekende trackingvelden bij v1/v2 migreren naar `None`. `HistoryEvent(ts, route, event, model, detail, id, window)` blijft ongewijzigd — `id` = sha1(ts|route|event|model)[:12], `window` = detectie-venster `prev_ts..ts`.
-- `collector.collect(state_dir, routes=("catalog","api","oidc")) -> Snapshot`; serialiseert de volledige collect met `flock` op `state-dir/.collect.lock` (0600), inclusief timestamp, fetch, diff en state-writes. `routes_checked` registreert alle geprobeerde routes inclusief fouten. `routes_with_prior_data` bevat alleen eerdere model-routecombinaties en statuskeys die daadwerkelijk in de nieuwe snapshot zichtbaar blijven; succesvolle vervangingen en overschreven status-only routes tellen niet mee. Vóór een snapshot-write valideert de collector de history met `validate_history_for_append()`, zodat corrupte history niet eerst latest bijwerkt en een retry het event opnieuw kan loggen. `sources.py` verwerpt misvormde payloads en ongeldige model-entries; onverwachte exceptions leveren alleen de typenaam op, zonder exceptiontekst of paden. Een echte lege `data`/`models`-lijst blijft een succesvolle, autoritatieve meting.
-- `history.diff(old: Snapshot, new: Snapshot) -> list[HistoryEvent]`: `price_changed`-details worden vóór serialisatie gewhitelist tot `input`/`output`/`cached_input`/`currency`. Alleen eindige numerieke waarden en USD/EUR zijn toegestaan; ongeldige bekende velden onderdrukken het event en extra metadata komt niet in de detail-JSON.
+- `collector.collect(state_dir, routes=sources.ROUTES, prices_path=None, refresh_prices=False, now=None) -> tuple[Snapshot, list[HistoryEvent]]`; serialiseert de volledige collect met `flock` op `state-dir/.collect.lock` (0600), inclusief timestamp, fetch, diff en state-writes. `routes_checked` registreert alle geprobeerde routes inclusief fouten. `routes_with_prior_data` bevat alleen eerdere model-routecombinaties en statuskeys die daadwerkelijk in de nieuwe snapshot zichtbaar blijven; succesvolle vervangingen en overschreven status-only routes tellen niet mee. Vóór een snapshot-write valideert de collector de history met `validate_history_for_append()`, zodat corrupte history niet eerst latest bijwerkt en een retry het event opnieuw kan loggen. `sources.py` verwerpt misvormde payloads en ongeldige model-entries; onverwachte exceptions leveren alleen de typenaam op, zonder exceptiontekst of paden. Een echte lege `data`/`models`-lijst blijft een succesvolle, autoritatieve meting.
+- `history.diff(old: Snapshot | None, new: Snapshot) -> list[HistoryEvent]`: `price_changed`-details worden vóór serialisatie gewhitelist tot `input`/`output`/`cached_input`/`currency`. Alleen eindige numerieke waarden en USD/EUR zijn toegestaan; ongeldige bekende velden onderdrukken het event en extra metadata komt niet in de detail-JSON.
 - `view.build_snapshot_summary(snapshot, busy_routes=()) -> SnapshotSummary | None`: pure presentatie-logica voor actualiteit, modelltelling en route-statussen zonder ruwe dictionaries. Onderscheidt volledige versus gedeeltelijke/legacy runs en attempted/carried/onbekende routes; lege error-strings bij een geslaagde route tellen niet als fout. `collector_failure_message()` en `collector_unavailable_message()` gebruiken dezelfde tri-state voor weergavegegevens; `dump_text()` gebruikt deze samenvatting in plaats van ruwe `routes_ok`. `fmt_event()` toont geen onbetrouwbare detailtekst: alleen de vaste `route_recovery`-marker of prijsvelden met eindige numerieke waarden en USD/EUR. None, NaN, oneindig, zeer grote integers en misvormde details krijgen de vaste fallback `prijsdetails onleesbaar`.
 - `view.build_model_detail(info, lifespan, events, snapshot) -> ModelDetail`: gewhitelist presentatiemodel met identiteit, deterministische initialen, publisher, beschrijving, context, capabilities, prijzen, route-aanwezigheid versus routeconditie, lifespan en recente eventtekst. Het huidige snapshotmodel bepaalt aanwezigheid; bij een verwijderd model blijven laatste bekende metadata en prijzen zichtbaar met status `verdwenen`. `catalog_sources`, credentials en ruwe details zijn uitgesloten. `model_initials()` levert lokale avatar-initialen zonder netwerk.
 - `view.build_price_history(info, events, snapshot, metric) -> PriceHistory`: prijsreeksen per metric en valuta met `PricePoint`-stappen (`baseline`/`change`/`current`), echte timestamps, een observatie uit de actuele snapshot en absolute/percentuele deltas met positieve basis. Ontbrekende of ongeldige waarden, valuta-wissels en onbekende tijden geven expliciete gaps en warnings; er wordt geen vlakke historie verzonnen. `ModelDetail.price_history` bevat input, output en cached input.
@@ -82,14 +91,14 @@ State-directories worden geforceerd op mode 0700 en state-bestanden op 0600. `lo
 - `detail_view.PriceChart`: een `Gtk.DrawingArea` voor één `PriceSeries`, met staplijnen, assen en raster, observatie-markers, gap-onderbrekingen en een gestippelde onbekende staart. De minimale breedte is 320 px voor smalle vensters. `set_series()` werkt het accessible label en de tooltip bij met metric, valuta, actuele prijs, delta, status en gaps. Kleuren volgen `Adw.StyleManager`; er zijn geen gradiënten of animaties.
 - `ModelDetailDialog` prijssectie: metric- en valutakeuze via `Gtk.DropDown` en `Gtk.StringList`, met voorkeur voor de actuele reeks. Toont `PriceChart`, een tekstuele samenvatting met prijs en deltas, warnings en een expliciete empty state. De samenvatting deelt `format_price_series_summary` en markeert ontbrekende actuele observaties als `Niet bekend` of `Laatst bekend`. Met **Toon prijspunten** zijn alle observaties ook met toetsenbord beschikbaar. `_sync_theme()` plant een chart-redraw; missende basis en gaps blijven zichtbaar in plaats van een verzonnen lijn.
 - `app._open_model_detail()`: laadt actuele of vorige snapshotdata, bouwt het detailmodel met `build_model_detail()`, houdt maximaal één dialoog bij en toont een veilige melding als het model ontbreekt.
-- `prices.load(path) -> dict[str, PriceEntry]`; `prices.refresh(path, fetcher=...) -> bool`. Parser en loader valideren valuta en numerieke velden; een rij mag geen valutasymbolen uit een buurrij overnemen. `valid_price_number()` en `valid_price_currency()` delen validatie met history en view: bools, niet-eindige floats en integers die `math.isfinite()` laten overlopen worden veilig geweigerd. Prijsdiffs vergelijken alleen `input`/`output`/`cached_input`/genormaliseerde `currency`, met ontbrekende valuta als USD en zonder events voor None→waarde.
+- `prices.load(path) -> dict[str, dict[str, Any]]`; `prices.refresh(path, fetcher=...) -> bool`. Parser en loader valideren valuta en numerieke velden; een rij mag geen valutasymbolen uit een buurrij overnemen. `valid_price_number()` en `valid_price_currency()` delen validatie met history en view: bools, niet-eindige floats en integers die `math.isfinite()` laten overlopen worden veilig geweigerd. Prijsdiffs vergelijken alleen `input`/`output`/`cached_input`/genormaliseerde `currency`, met ontbrekende valuta als USD en zonder events voor None→waarde.
 - CLI-contract collector: exit 0 bij succes (ook als een route faalt — dan `routes_ok[route]=false` + event `route_down`), exit 1 bij totale failure. Output: JSON summary op stdout. `routes_error` behoudt zijn dict-vorm maar waarden zijn vastgezet op `zie latest.json`; alleen de vaste `route_recovery`-marker blijft in eventdetails behouden; alle andere eventdetails, inclusief `price_changed`, zijn leeg in deze JSON-output. Onverwachte hoofd-exceptions rapporteren alleen de typenaam.
 
 ## Prijzen (periodiek updaten)
 
 `data/prices.json` in de repo = seed/curated (prijzen zoals op docs.mistral.ai, plus eigen config). `prices.refresh()` fetcht `https://docs.mistral.ai/pricing` (best effort, timeout 15s) en parseert model + in/out-prijzen; bij parse-falen: behoud bestaande file, wel event `price_refresh_failed`. De systemd-timer draait de collector elke 5 min; de prijs-refresh draait los daarvan (dagelijks) via `collector --refresh-prices` — zie ROADMAP.
 
-## Seguridad
+## Security
 
 - Geen secrets in repo, logs of snapshots. `.env` in `.gitignore`. Collector logt NOOIT de key (mistral_route print geen key).
 - State-dir mode 0700, bestanden 0600 (zelfde als mistral_model_watch).

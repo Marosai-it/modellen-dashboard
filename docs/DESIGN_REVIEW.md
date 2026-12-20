@@ -2,7 +2,7 @@
 
 Laatste update: 2026-12-20
 
-**Status: eerste increment geïmplementeerd (WO-6.19 t/m WO-6.23). Onafhankelijke follow-up review: AKKOORD. Visuele desktopacceptatie en push-goedkeuring blijven bij de gebruiker.**
+**Status: eerste increment geïmplementeerd (WO-6.19 t/m WO-6.23) en onafhankelijk reviewed. Visuele acceptatie is afzonderlijk geregistreerd voor model-details (WO-6.28) en het instellingenmenu (WO-6.29); die latere UI is afgerond en gepusht.**
 
 ## Uitgangspunt
 

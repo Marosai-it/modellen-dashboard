@@ -18,7 +18,7 @@ bin/modellen-dashboard            # GTK4 UI
 
 - State (snapshots, history, read-state, settings) lives in `~/.local/state/modellen-dashboard/` — outside the repo.
 - Periodic updates via systemd user timers (below); a 30 s quick poll catches short-lived aliases.
-- **Privacy**: the app is read-only towards Mistral (GET only), never logs or prints keys/tokens, and sends nothing anywhere. All data stays local. See `SECURITY.md`.
+- **Privacy**: the app is read-only towards Mistral (GET only) and never logs or prints keys/tokens. Runtime data stays local; network use is limited to the documented Mistral, pricing, OIDC and git update flows, with no telemetry. See `SECURITY.md`.
 - The OIDC route is optional: it uses Vibe's credential provider (`~/.local/lib/mistral_route.py`); without Vibe it is disabled with a clear message and the API-key route works standalone.
 - Price refresh scrapes `docs.mistral.ai/pricing` and is **opt-in** (`--refresh-prices`) — check Mistral's ToS before scheduling it.
 

@@ -37,7 +37,7 @@ Waarom: `mistral-large-latest` vs `mistral-large-4-0` was verwarrend — de cata
 ## Autoriteitsrangorde (bij conflicten)
 
 1. code + tests
-2. actieve work order (docs/NEXT_SESSION.md)
+2. actuele work order of sessie-slotblok (docs/NEXT_SESSION.md)
 3. AGENTS.md + docs/NORMS.md
 4. docs/ROADMAP.md / docs/ARCHITECTURE.md / docs/BACKLOG.md
 5. docs/sessions/ (geschiedenis — lokaal-only, gitignored want de repo is publiek)
@@ -46,8 +46,9 @@ Waarom: `mistral-large-latest` vs `mistral-large-4-0` was verwarrend — de cata
 
 Bindend: docs/NORMS.md. Bij twijfel over scope: stop en rapporteer, in plaats van door te gaan.
 
-## Bijzondere constraints (leinwand: credentials)
+## Bijzondere constraints (credentials)
 
-- **Nooit secrets lezen uit `.env` of `~/.vibe/.env`** — ook niet om "even te testen". De collector krijgt keys via environment (`MISTRAL_BUDGET_KEY` / `MISTRAL_API_KEY`) of via Vibe's eigen OIDC-credential-provider; zie `~/.local/lib/mistral_route.py`.
-- De OIDC-route vereist de **vibe-python** (uv-tool), niet de system-python: de collector draait daarom via `bin/modellen-dashboard-collect`, die de juiste interpreter zoekt (zelfde patroon als `~/.local/bin/speedcheck4`).
+- **Nooit secrets lezen uit `.env`, `~/.vibe/.env` of andere lokale env-bronnen** — ook niet om "even te testen". De collector krijgt keys voor modelroutes via environment (`MISTRAL_BUDGET_KEY` / `MISTRAL_API_KEY`) of via Vibe's eigen OIDC-credential-provider; zie `~/.local/lib/mistral_route.py`. De launcher kan daarnaast een lokaal beheerde env-bron buiten de repo laden; agenten lezen die bron nooit.
+- Voor budgetdata geldt uitsluitend de aparte budgetcredential of OIDC, niet de algemene API-key-fallback (WO-6.31).
+- De OIDC-route vereist de **vibe-python** (uv-tool), niet de system-python: de collector draait daarom via `bin/modellen-dashboard-collect`, die de juiste interpreter zoekt.
 - De GTK-UI draait op **system python3** (heeft pygobject/GTK4; de vibe-python heeft geen `gi`).

@@ -2,7 +2,7 @@
 
 Last updated: 2026-12-20
 
-Open ideeën staan bovenaan, afgeronde onderdelen onderaan. Prioriteit loopt van P0 (risico/nu) naar P4 (nice-to-have); P2 zijn eerstvolgende features en P3 latere features. ID's zijn stable en worden niet hergebruikt. Status: 🔲 open, 🟡 in ontwerp of deels geïmplementeerd, ✅ afgerond of bestaand.
+Open ideeën staan bovenaan, afgeronde onderdelen onderaan. Prioriteit loopt van P0 (risico/nu) naar P4 (nice-to-have); P2 zijn eerstvolgende features en P3 latere features. ID's blijven stabiel en worden niet hergebruikt. Status: 🔲 open, 🟡 in ontwerp of deels geïmplementeerd, ✅ afgerond of bestaand.
 
 | ID | Idee | Prioriteit | Status |
 |---|---|---|---|
@@ -11,7 +11,7 @@ Open ideeën staan bovenaan, afgeronde onderdelen onderaan. Prioriteit loopt van
 | MD-003 | **Prijs-geschiedenis per model**: `price_changed` events omzetten naar prijs over tijd (grafiek). Ontwerp: kleine werkelijke-prijs-stapgrafieken per model met tekstuele deltas en expliciete datagrenzen; archief en een observatie-log zijn vervolgscope. | P3 | 🟡 Basis in WO-6.28; archief open |
 | MD-004 | **Route-uptime**: beschikbaarheid per route berekenen uit `route_down`/`route_up` events. | P3 | 🔲 Open |
 | MD-005 | **Timeline-overzicht**: events per week/maand in een grafiek (`Gtk.DrawingArea`), met filter op type/route en zoekveld in events. | P3 | 🔲 Open |
-| MD-006 | **Probe-on-demand**: voor een model in `/v1/models` maar niet in de catalogus een 1-token completion doen om te controleren of het echt antwoordt, eventueel met `base_model` uit de response. Dit is een POST en vereist expliciete menselijke goedkeuring per actie (NORMS regel 2). | P3 | 🔲 Open |
+| MD-006 | **Probe-on-demand**: voor een model in `/v1/models` maar niet in de catalogus een 1-token completion doen om te controleren of het echt antwoordt, eventueel met `base_model` uit de response. Dit is een POST en is alleen toegestaan na een expliciete uitzondering op NORMS regel 2, met menselijke goedkeuring per actie. | P3 | 🔲 Open — POST-beleid nodig |
 | MD-007 | **Export**: snapshot exporteren naar CSV/JSON. | P3 | 🔲 Open |
 | MD-008 | **Vergelijking**: twee modellen side-by-side tonen (context, prijs, capabilities, reasoning levels). | P3 | 🔲 Open |
 | MD-009 | **Eng/Nl-taalswitcher**: centrale vertaalcatalogus voor UI- en statuscopy, direct wisselen zonder herstart en een bewaarde voorkeur in de state-dir. De Nederlandse teksten staan nu hard-coded in `app.py`, `gtk_view.py` en `view.py`, dus dit is een cross-cutting feature. Open scope: alleen de GTK-UI, of ook `--dump` en documentatie. | P3 | 🔲 Open |

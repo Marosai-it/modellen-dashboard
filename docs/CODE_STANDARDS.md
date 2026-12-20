@@ -3,7 +3,7 @@
 Last updated: 2026-12-20
 
 ## C1 — Leeslijst bij start
-Elke code-sessie begint met: AGENTS.md → docs/NORMS.md → docs/CODE_STANDARDS.md → docs/ARCHITECTURE.md → actieve work order → tests/. Noem in je eerste bericht wat je las.
+Elke code-sessie begint met: AGENTS.md → docs/NORMS.md → docs/CODE_STANDARDS.md → docs/ARCHITECTURE.md → actuele work order (of sessie-slotblok als er geen actieve WO is) → tests/. Noem in je eerste bericht wat je las.
 
 ## C2 — Kleinste change die de work order haalt
 Geen refactors "voor de zekerheid", geen extra features. YAGNI.
@@ -23,7 +23,7 @@ Wijzig je een interface? Update ARCHITECTURE.md in dezelfde commit.
 - Geen secrets in foutmeldingen/logs.
 
 ## C7 — Style
-Python 3.14, stdlib + GTK4/Adw (UI) + vibe-package (alleen collector). Type hints, `from __future__ import annotations`. Geen onnodige dependencies; als je iets nieuws nodig hebt: overleg eerst (NORMS: mens beslist scope).
+Python 3.14 lokaal en Python 3.12 in CI; schrijf compatible code voor beide totdat de mens een andere standaard kiest. Verder stdlib + GTK4/Adw (UI) + vibe-package (alleen collector). Type hints, `from __future__ import annotations`. Geen onnodige dependencies; als je iets nieuws nodig hebt: overleg eerst (NORMS: mens beslist scope).
 
 ## C8 — Stop-condition
 Bij scope-twijfel of 3× dezelfde fout: stop, rapporteer wat je hebt.

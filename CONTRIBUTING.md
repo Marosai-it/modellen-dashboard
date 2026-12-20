@@ -19,4 +19,4 @@ bin/modellen-dashboard --dump  # headless tabel
 bin/modellen-dashboard         # GTK4 UI (Linux desktop)
 ```
 
-Zie `docs/ARCHITECTURE.md` voor de module-contracten en `docs/NEXT_SESSION.md` voor openstaande work orders.
+Zie `docs/ARCHITECTURE.md` voor de module-contracten en `docs/NEXT_SESSION.md` voor work orders en het actuele sessie-slotblok.

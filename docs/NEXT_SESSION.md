@@ -2,7 +2,9 @@
 
 Last updated: 2026-12-20
 
-## Actieve work orders
+## Work orders
+
+Geen actieve work order. Kies bij de volgende sessie een item uit `docs/BACKLOG.md`; MD-001 en MD-002 hebben geaccepteerde designs, maar implementatie vereist een nieuwe goedkeuring.
 
 - [x] **WO-6.32 Latency-import design spike** — ✅ 2026-12-20: het design is geaccepteerd. MD-002 is publiek generiek en blijft open voor producer, loader en UI. Het lokale, gitignored ontwerp beschrijft een private producer die gesanitiseerde `latency.json` (0600) buiten de repo schrijft; de publieke loader leest en valideert alleen dat bestand en voert nooit een benchmark of private helper uit. Aggregatie is beperkt tot dezelfde combinatie van model, route, metric scope, protocol-ID en bekende aliasversie; timestamps en geschatte tokens blijven expliciet. Er is geen implementatiecode geschreven en geen env-bestand of live meting gelezen. De exacte staged tree doorstond 200 tests en de secret-scan. Feature-commit `1fa1fc0` is gepusht en Actions-run 50683782343 is groen.
 
@@ -34,7 +36,7 @@ Last updated: 2026-12-20
 
 - [x] **WO-6.18 Documentatie en designreview** — ✅ 2026-12-20: BACKLOG, ROADMAP, INDEX en slotblok zijn actuele gemaakt met de door de gebruiker bevestigde CI en visuele check. Een gespecialiseerde design-agent leverde een read-only GTK-voorstel; na meerdere correctierondes op statuslogica, legacy-migratie, data-bestaan, dark mode en tokencontracten meldt de reviewer geen resterende correctness- of accessibility-blokkades. `docs/DESIGN_REVIEW.md` bevat het voorstel en de beslispunten; geen UI-code gewijzigd.
 
-- [x] **WO-6.17 CI-installfix** — ✅ 2026-12-20: een falende GNOME `gio set` geeft nu een waarschuwing om de launcher handmatig te trusten in plaats van de installatie af te breken; gegenereerde bestanden blijven gevalideerd; fake-gio regressietest en 97 tests groen. Python 3.12 was lokaal niet beschikbaar; de CI-runner moet die exacte versie nog bevestigen.
+- [x] **WO-6.17 CI-installfix** — ✅ 2026-12-20: een falende GNOME `gio set` geeft nu een waarschuwing om de launcher handmatig te trusten in plaats van de installatie af te breken; gegenereerde bestanden blijven gevalideerd; fake-gio regressietest en 97 tests groen. Python 3.12 was lokaal niet beschikbaar; CI draait inmiddels expliciet 3.12 en latere runs zijn groen. De lokale standaard is 3.14 volgens CODE_STANDARDS C7.
 
 - [x] **WO-6.16 Review-afsluiting** — ✅ 2026-12-20: 96 tests, secret-scan, bash-syntax, headless/GTK-smoke, native install-validatie en transient execution groen; laatste gerichte collector- en UI-reviews melden geen blokkades; slotblok en lokaal sessielog bijgewerkt.
 
@@ -71,10 +73,10 @@ Last updated: 2026-12-20
 - [x] **WO-5.1 Publiceer-voorbereiding (GitHub)** — ✅ 2026-12-20: API-route standalone (stdlib, zonder Vibe), OIDC optioneel/graceful; `.desktop.in` template + install.sh genereert met $HOME; LICENSE (MIT), SECURITY.md, CONTRIBUTING.md, issue template, CI (pytest + scripts/check_secrets.py); README EN quickstart + privacy; 42 tests groen; secret-scan schoon; publish-branch met schone history. Repo aanmaken/pushen: zie PUBLIC_REPO.md.
 
 - [x] **WO-1.1–1.4 Collector** — ✅ 2026-12-20: draait exit 0, 68 modellen (catalog/api/oidc), schrijft `latest.json` + `history.json`; 17 tests groen; geen secrets in output.
-- [x] **WO-2.1–2.4 UI (slice)** — ✅ code + `--dump` geverifieerd headless; ⚠️ visuele GTK-test nog op desktop doen.
+- [x] **WO-2.1–2.4 UI (slice)** — ✅ code + `--dump` geverifieerd headless; ⚠️ historische visuele checklist, latere acceptatie is vastgelegd in WO-6.28 en WO-6.29.
   - DoD: `bin/modellen-dashboard --dump` print tabel vanuit latest.json ✅; pytest groen ✅; import zonder display ✅.
 - [x] **WO-2.5 Meerdere frames + filter/sort** — ✅ 2026-12-20: Adw.ViewStack met tabs Catalogus/API/OIDC (`gtk_view.ModelTable`); zoekveld + capability-dropdown via FilterListModel/CustomFilter; sorteerbare kolommen via SortListModel + per-kolom CustomSorter (prijs/context/caps/naam).
-  - DoD: `build_rows(..., route=...)` tests groen ✅; `--dump --route api` werkt ✅; GUI visueel ⬜ op desktop.
+  - DoD: `build_rows(..., route=...)` tests groen ✅; `--dump --route api` werkt ✅; GUI visueel: historische open check, latere acceptatie in WO-6.28 en WO-6.29.
 - [x] **WO-2.6 Events als uitklapbaar venster + kleuren** — ✅ 2026-12-20: Adw.ExpanderRow met eventlijst; nieuw=groen (`success`), verdwenen=rood (`error`), route_down/price_changed=`warning`; removed-rijen uit vorige snapshot in tabellen.
   - DoD: `load_previous()` + removed-rows tests groen ✅; 20 tests totaal groen ✅.
 - [x] **WO-2.7 Desktop-launcher fix + Update-knop** — ✅ 2026-12-20: `install.sh` (cp + gio trust + update-desktop-database); Update-knop in header (`updater.update_repo` = git pull --ff-only als remote, anders melding) + collector + reload. PyGObject-bugs fixed (Box-subclass via constructor, Gio.ListStore ipv Gtk.ListStore, FilterChange.DIFFERENT, Adw.ViewSwitcher). 23 tests groen; `gio launch` opent de app.
@@ -85,14 +87,13 @@ Last updated: 2026-12-20
 - [x] **WO-3.1–3.3 Periodiek** — ✅ 2026-12-20: units gekopieerd naar ~/.config/systemd/user en timers draaien (quick 30 s, collect 5 min, prices dagelijks — geverifieerd via systemctl --user list-timers).
 - [x] **WO-4.4 Levensduur/flapping per alias** — ✅ 2026-12-20: `lifespan.py` (compute_lifespans: appearances/removals/flapping=weg+opnieuw, duur, per-route first_seen) + 4e tab 'Levensduur' in de ViewStack. Precies voor kortlevende test-aliases.
 
-## Slotblok (WO-6.32 design)
+## Slotblok (sessie-afsluiting 2026-12-20)
 
 - Datum: 2026-12-20
-- Waar gebleven: WO-6.31 en zijn close-out zijn gepusht met groene CI. Het WO-6.32-design is geaccepteerd en de docs zijn gepusht; MD-002 blijft open voor producer, loader en UI.
-- Beleid: MD-002 wordt handmatige latency-import met behoud van GET-only. Een private producer schrijft gesanitiseerde `latency.json` (0600) buiten de repo; de publieke app leest alleen dat bestand en voert nooit een benchmark of private helper uit.
-- Scriptreview: alleen de wrapper en helper zijn na toestemming gelezen, zonder env-bestand of live output. De default benchmark doet inferentie; `--list` en `--dry-run` doen dat niet maar leveren geen latency. API- en OIDC-metrics hebben verschillende scopes en zijn niet direct vergelijkbaar.
-- Ontwerp: eerst een latency-sectie in de modeldetails, niet een tabelkolom. Metric scope, timestamp, geschatte tokenaantallen en verouderde data blijven expliciet; geen ranking over verschillende metric scopes.
-- Verificatie: de publieke backlog behoudt 22 rijen met vier kolommen; secret-scan en diff-check zijn schoon. De exacte staged tree doorstond 200 tests en Actions-run 50683782343 is groen.
-- Open: afzonderlijke goedkeuringen voor producer, loader en UI. State-schema, protocol-ID/aliasresolutie, retentie en aggregatie blijven ontwerpkeuzes.
-- Volgende na design: synthetische sanitizer/loader-tests en pas daarna een afzonderlijke UI-work order.
-- Blokkades: geen code-blokkades; implementatie is niet gestart.
+- Status: WO-6.28 t/m WO-6.32 zijn afgerond en gepusht. Er is geen actieve work order; lokale HEAD en `origin/main` waren vóór deze docs-close-out gelijk. De finale hash staat in het lokale sessielog.
+- Afgerond: model-details, veilige thema-instellingen, backlog met stabiele MD-ID's, het budgetoverzicht-ontwerp en het handmatige latency-importontwerp. De documentatie-audit heeft ARCHITECTURE, ROADMAP, INDEX, VISION, PUBLIC_REPO, EVENTS_REVIEW_BRIEF en de credential-richtlijnen bijgewerkt.
+- Visuele acceptatie: specifiek geregistreerd voor WO-6.28 en WO-6.29. Oudere WO-2.x-checklists zijn historische open items en niet stilzwijgend als afzonderlijk visueel geaccepteerd gemarkeerd.
+- Verificatie: de exacte staged tree doorstond 200 tests en de secret-scan. Feature-CI-run 50683782343 is groen; de docs-only close-out-run is lokaal gelogd volgens NORMS regel 11.
+- Open voor een volgende sessie: MD-001-implementatie (valutacontract, credentialroute, refresh en drempel) en MD-002 producer/loader/UI (state-schema, protocol-ID/aliasresolutie, retentie en aggregatie). Andere BACKLOG-items blijven beschikbaar. Start pas na expliciete goedkeuring.
+- Privacy: alleen expliciet toegestane scripts zijn gelezen; geen env-bestanden of live output en geen benchmarks uitgevoerd. De optionele lokale env-bron van de launcher is generiek gedocumenteerd zonder gedragswijziging. Echte budget- en latencydata blijft lokaal.
+- Blokkades: geen voor deze sessie-afsluiting; nieuwe implementatie vereist een aparte goedkeuring.
