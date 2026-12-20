@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.15 Dubbele event-sort fix** — ✅ 2026-12-20: de UI gebruikt `filter_unread()` op de al door `event_slices()` gesorteerde lijst, waardoor mixed ISO/legacy events niet tweemaal worden omgedraaid; directe `inbox()`-aanroepers behouden chronologische sortering; exacte UI-pipeline-regressietest groen; 96 tests totaal.
+
 - [x] **WO-6.14 Installatie-escaping na review** — ✅ 2026-12-20: desktop escapet literal dollar/backtick met twee backslashes; systemd laat dollar/backtick in het executable-pad raw omdat het eerste argument geen variabele mag zijn (`$$` en backslash-vormen faalden in een echte execution-test). Native desktop/systemd-validatie én een transient `systemd-run` met een onschuldige marker op een `${HOME}`/backtick-pad zijn groen; 95 tests totaal.
 
 - [x] **WO-6.13 UI-herstart na review** — ✅ 2026-12-20: `start_monitored_collector()` meldt eerst de terminale status en start daarna de gevraagde nieuwe run, zodat Verversen/Update niet zonder collect eindigen; `StatusBoard.collector_result` behoudt de laatste terminale melding naast de running-status; app-level tests voor report-then-start en statuspersistentie groen; 94 tests totaal.

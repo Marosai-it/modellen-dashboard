@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .history import ensure_private_dir, load_history, load_latest, load_previous
 from .lifespan import compute_lifespans
-from .readstate import inbox, load_read, mark_read
+from .readstate import filter_unread, load_read, mark_read
 from .updater import update_repo
 from .view import build_rows, dump_text, event_slices
 
@@ -230,7 +230,7 @@ def main(argv: list[str] | None = None) -> int:
             # open/dicht-status van de expander behouden (anders klapt 'ie dicht bij elke refresh)
             was_expanded = self.events_expander.get_expanded()
             read_ids = load_read(self.state_dir / "read.json", {e.id for e in history})
-            unread = inbox(events, read_ids)  # inbox = alleen ongelezen
+            unread = filter_unread(events, read_ids)  # event_slices sorteerde al; niet nogmaals sorteren
             self.content.remove(self.events_expander)
             self.events_expander = build_events_expander(unread, total_count=len(events), read_ids=read_ids,
                                                         on_change=self._on_events_change)

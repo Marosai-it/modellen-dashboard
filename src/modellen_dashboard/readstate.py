@@ -60,6 +60,11 @@ def unread_ids(events: list[HistoryEvent], read: set[str]) -> set[str]:
     return {e.id for e in events if e.id not in read}
 
 
+def filter_unread(events: list[HistoryEvent], read: set[str]) -> list[HistoryEvent]:
+    """Filter zonder de binnenkomende volgorde te wijzigen."""
+    return [e for e in events if e.id not in read]
+
+
 def inbox(events: list[HistoryEvent], read: set[str]) -> list[HistoryEvent]:
     """Alleen ongelezen events, nieuwste eerst (de 'meldingen-inbox')."""
-    return sort_events([e for e in events if e.id not in read])
+    return sort_events(filter_unread(events, read))

@@ -69,6 +69,23 @@ def test_app_start_helper_reports_terminal_then_starts_requested_run(tmp_path: P
     assert monitor.process is new_process
 
 
+def test_ui_pipeline_does_not_sort_legacy_events_twice():
+    from datetime import datetime, timedelta, timezone
+    from modellen_dashboard.model import HistoryEvent
+    from modellen_dashboard.readstate import filter_unread
+    from modellen_dashboard.view import event_slices
+
+    base = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    events = [
+        HistoryEvent(ts=(base + timedelta(minutes=i)).isoformat(), route="api", event="model_new", model=f"m{i}")
+        for i in range(50)
+    ]
+    events.append(HistoryEvent(ts="legacy", route="api", event="model_new", model="newest-legacy"))
+    ordered, _all_events = event_slices(events)
+    unread = filter_unread(ordered, set())
+    assert unread[0].model == "newest-legacy"
+
+
 def test_status_board_preserves_update_and_collector_messages():
     status = app.StatusBoard()
     status.snapshot = "snapshot old"
