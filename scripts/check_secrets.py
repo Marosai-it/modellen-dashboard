@@ -20,6 +20,7 @@ PATTERNS = [
 ]
 
 SKIP_NAMES = {".env", ".env.local"}
+SKIP_PATHS = {"tests/test_secret_scan.py"}  # bevat expres fake-voorbeelden
 SKIP_SUFFIXES = {".pyc"}
 
 
@@ -31,7 +32,7 @@ def main() -> int:
     hits = 0
     for rel in tracked:
         path = root / rel
-        if path.name in SKIP_NAMES or path.suffix in SKIP_SUFFIXES:
+        if path.name in SKIP_NAMES or rel in SKIP_PATHS or path.suffix in SKIP_SUFFIXES:
             continue
         try:
             text = path.read_text(encoding="utf-8", errors="replace")

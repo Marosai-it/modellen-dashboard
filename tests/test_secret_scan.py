@@ -25,12 +25,14 @@ def test_clean_repo_passes(tmp_path: Path):
 
 
 def test_detects_api_key(tmp_path: Path):
-    (tmp_path / "leak.py").write_text("KEY = 'sk-abcdefghijklmnopqrstuvwxyz0123456789'\n")
+    fake = "sk-" + "abcdefghijklmnopqrstuvwxyz0123456789"  # dynamisch: het testbestand zelf mag geen letterlijke key bevatten
+    (tmp_path / "leak.py").write_text(f"KEY = '{fake}'\n")
     rc, out = _run(tmp_path)
     assert rc == 1 and "MOGELIJK SECRET" in out
 
 
 def test_ignores_env_files(tmp_path: Path):
-    (tmp_path / ".env").write_text("MISTRAL_API_KEY=sk-abcdefghijklmnopqrstuvwxyz0123456789\n")
+    fake = "sk-" + "abcdefghijklmnopqrstuvwxyz0123456789"
+    (tmp_path / ".env").write_text(f"MISTRAL_API_KEY={fake}\n")
     rc, out = _run(tmp_path)
     assert rc == 0
