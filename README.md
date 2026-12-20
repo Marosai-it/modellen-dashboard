@@ -4,6 +4,8 @@ Native Linux desktop app (GTK4/libadwaita, Python) that shows in one clear scree
 
 De documentatie in `docs/` is in het Nederlands.
 
+> **Repository visibility:** private since 2026-12-20. The strict secret and sharing rules remain applicable to any future public sharing.
+
 ## Quickstart
 
 ```bash

@@ -3,15 +3,15 @@
 > Entry point van deze repo. Elke AI-sessie (Vibe) leest dit bestand automatisch bij startup.
 > Houd dit bestand kort: leesvolgorde + autoriteitsrangorde. De inhoud staat in docs/ — geen duplicatie (context-budget).
 
-## ⚠️ DIT PROJECT IS PUBLIEK OP GITHUB
+## ⚠️ DIT PROJECT IS PRIVATE OP GITHUB
 
-Deze repo staat publiek op `github.com/Marosai-it/modellen-dashboard`. Elke agent die hier werkt:
+Deze repo is private op `github.com/Marosai-it/modellen-dashboard` (visibility gewijzigd op 2026-12-20). Elke agent die hier werkt volgt dezelfde strikte regels, ook bij latere publieke deling:
 
 - **Nooit** private namen, private mappen/paden (`/home/<user>/...`), interne IPs/hosts, keys/tokens of persoonlijke notities committen.
 - **Nooit** runtime-state committen: state zit in `~/.local/state/` (buiten de repo); `docs/sessions/` (persoonlijke sessielogs) is gitignored en blijft lokaal.
 - **Brainstormplannen**: nieuwe ontwerpnotities horen in `docs/sessions/plans/` (gitignored); publiceren alleen na review en toestemming van de mens (NORMS regel 10).
 - Vóór elke commit: `python3 scripts/check_secrets.py .` moet "schoon" zijn (draait ook in CI).
-- `.vibe/` is **expres publiek**: alleen generieke tooling (hooks/guard/agent-templates), nooit persoonlijke agents of notities — die horen in `~/.vibe/`, nooit in deze repo.
+- `.vibe/` is **expres publiek bij deling**: alleen generieke tooling (hooks/guard/agent-templates), nooit persoonlijke agents of notities — die horen in `~/.vibe/`, nooit in deze repo.
 - Twijfel? NIET committen — vraag de mens. Zie docs/PUBLIC_REPO.md en docs/NORMS.md (regel 9).
 
 ## Wat is dit project?
@@ -40,7 +40,7 @@ Waarom: `mistral-large-latest` vs `mistral-large-4-0` was verwarrend — de cata
 2. actuele work order of sessie-slotblok (docs/NEXT_SESSION.md)
 3. AGENTS.md + docs/NORMS.md
 4. docs/ROADMAP.md / docs/ARCHITECTURE.md / docs/BACKLOG.md
-5. docs/sessions/ (geschiedenis — lokaal-only, gitignored want de repo is publiek)
+5. docs/sessions/ (geschiedenis — lokaal-only, gitignored)
 
 ## Werkafspraken
 

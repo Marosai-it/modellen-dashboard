@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report suspected vulnerabilities privately via GitHub Security Advisory — do NOT open a public issue with credentials or tokens.
+Please report suspected vulnerabilities privately to the maintainer or via GitHub Security Advisory where available — do NOT open a public issue with credentials or tokens.
 
 ## Credential handling in this project
 
@@ -13,6 +13,6 @@ Please report suspected vulnerabilities privately via GitHub Security Advisory �
 - All runtime state (snapshots, history, read-state, settings) lives in `~/.local/state/modellen-dashboard/` — outside the repository.
 - The budget and latency designs use sanitized local state only. Real amounts, account data, and measurements stay out of git, CI, fixtures, logs, and screenshots.
 - **Never commit** `.env`, `~/.local/state/**`, `~/.vibe/**`, or anything containing keys/tokens. CI runs a secret scan on every push (`.github/workflows/ci.yml` → `scripts/check_secrets.py`).
-- **This repository is public**: also never commit personal names, absolute `/home/<user>/` paths, internal IPs/hostnames, or personal notes (`docs/sessions/` is gitignored and stays local).
+- **This repository is private** (visibility changed 2026-12-20): also never commit personal names, absolute `/home/<user>/` paths, internal IPs/hostnames, or personal notes (`docs/sessions/` is gitignored and stays local). These restrictions also apply to any future public sharing.
 
 If you believe a secret was committed, rotate it immediately at Mistral (console.mistral.ai) and then tell us so we can purge the history.

@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-20
 
+> Repository-visibility: **private** sinds 2026-12-20; secret- en sharing-regels blijven bindend.
+
 | Doc | Wat erin staat |
 |---|---|
 | AGENTS.md | entry point: leesvolgorde + autoriteit + credential-constraints |
@@ -16,7 +18,7 @@ Last updated: 2026-12-20
 | docs/REVIEW.md | review-rapportformat (sjabloon) |
 | docs/PUBLIC_REPO.md | publicatieanalyse, beslissing en push-workflow |
 | docs/EVENTS_REVIEW_BRIEF.md | historisch events-ontwerp; actuele status via MD-ID's in BACKLOG |
-| docs/sessions/ | sessielogs en ontwerpplannen — lokaal-only (gitignored, publieke repo) |
+| docs/sessions/ | sessielogs en ontwerpplannen — lokaal-only (gitignored; repo is private) |
 | README.md | korte intro + run |
 | src/modellen_dashboard/ | code: collector/sources/prices/history/model/readstate/lifespan/view/detail_view/settings/updater/app/gtk_view |
 | tests/ | pytest spec |

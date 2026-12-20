@@ -2,9 +2,13 @@
 
 Last updated: 2026-12-20
 
+> Repository-visibility: **private** sinds 2026-12-20. Oudere vermeldingen van een publieke repo zijn historisch; de strikte secret- en sharing-regels blijven bindend.
+
 ## Work orders
 
-Geen actieve work order. Kies bij de volgende sessie een item uit `docs/BACKLOG.md`; MD-001 en MD-002 hebben geaccepteerde designs, maar implementatie vereist een nieuwe goedkeuring.
+- [ ] **WO-6.33 Repository-visibility documentatie** — 🟡 2026-12-20: de repo is na session-close commit `9b3ed82` private gemaakt. Visibility-teksten in gedeelde docs worden lokaal bijgewerkt naar private met behoud van alle strikte secret-, credential- en sharing-regels voor latere deling. De CI-status van `9b3ed82` is niet geverifieerd en wordt niet groen genoemd. Er is geen gedragswijziging in code of credentials. Docsreview: onafhankelijke audit **SHIP**. De exacte staged tree doorstond 200 tests en de secret-scan. Commit/push is goedgekeurd; CI-evidence volgt alleen via geautoriseerde kanalen.
+
+Na afronding van WO-6.33 is er geen actieve work order. Kies bij de volgende sessie een item uit `docs/BACKLOG.md`; MD-001 en MD-002 hebben geaccepteerde designs, maar implementatie vereist een nieuwe goedkeuring.
 
 - [x] **WO-6.32 Latency-import design spike** — ✅ 2026-12-20: het design is geaccepteerd. MD-002 is publiek generiek en blijft open voor producer, loader en UI. Het lokale, gitignored ontwerp beschrijft een private producer die gesanitiseerde `latency.json` (0600) buiten de repo schrijft; de publieke loader leest en valideert alleen dat bestand en voert nooit een benchmark of private helper uit. Aggregatie is beperkt tot dezelfde combinatie van model, route, metric scope, protocol-ID en bekende aliasversie; timestamps en geschatte tokens blijven expliciet. Er is geen implementatiecode geschreven en geen env-bestand of live meting gelezen. De exacte staged tree doorstond 200 tests en de secret-scan. Feature-commit `1fa1fc0` is gepusht en Actions-run 50683782343 is groen.
 
@@ -87,13 +91,13 @@ Geen actieve work order. Kies bij de volgende sessie een item uit `docs/BACKLOG.
 - [x] **WO-3.1–3.3 Periodiek** — ✅ 2026-12-20: units gekopieerd naar ~/.config/systemd/user en timers draaien (quick 30 s, collect 5 min, prices dagelijks — geverifieerd via systemctl --user list-timers).
 - [x] **WO-4.4 Levensduur/flapping per alias** — ✅ 2026-12-20: `lifespan.py` (compute_lifespans: appearances/removals/flapping=weg+opnieuw, duur, per-route first_seen) + 4e tab 'Levensduur' in de ViewStack. Precies voor kortlevende test-aliases.
 
-## Slotblok (sessie-afsluiting 2026-12-20)
+## Slotblok (WO-6.33 visibility)
 
 - Datum: 2026-12-20
-- Status: WO-6.28 t/m WO-6.32 zijn afgerond en gepusht. Er is geen actieve work order; lokale HEAD en `origin/main` waren vóór deze docs-close-out gelijk. De finale hash staat in het lokale sessielog.
-- Afgerond: model-details, veilige thema-instellingen, backlog met stabiele MD-ID's, het budgetoverzicht-ontwerp en het handmatige latency-importontwerp. De documentatie-audit heeft ARCHITECTURE, ROADMAP, INDEX, VISION, PUBLIC_REPO, EVENTS_REVIEW_BRIEF en de credential-richtlijnen bijgewerkt.
-- Visuele acceptatie: specifiek geregistreerd voor WO-6.28 en WO-6.29. Oudere WO-2.x-checklists zijn historische open items en niet stilzwijgend als afzonderlijk visueel geaccepteerd gemarkeerd.
-- Verificatie: de exacte staged tree doorstond 200 tests en de secret-scan. Feature-CI-run 50683782343 is groen; de docs-only close-out-run is lokaal gelogd volgens NORMS regel 11.
-- Open voor een volgende sessie: MD-001-implementatie (valutacontract, credentialroute, refresh en drempel) en MD-002 producer/loader/UI (state-schema, protocol-ID/aliasresolutie, retentie en aggregatie). Andere BACKLOG-items blijven beschikbaar. Start pas na expliciete goedkeuring.
-- Privacy: alleen expliciet toegestane scripts zijn gelezen; geen env-bestanden of live output en geen benchmarks uitgevoerd. De optionele lokale env-bron van de launcher is generiek gedocumenteerd zonder gedragswijziging. Echte budget- en latencydata blijft lokaal.
-- Blokkades: geen voor deze sessie-afsluiting; nieuwe implementatie vereist een aparte goedkeuring.
+- Waar gebleven: session-close commit `9b3ed82` is gepusht en via SSH en de geauthenticeerde connector bevestigd. De repo is daarna private gemaakt; de CI-status van die commit is **niet geverifieerd**. WO-6.33 heeft goedkeuring voor een docscommit en push; de push en CI-evidence worden afzonderlijk vastgelegd.
+- Wijziging: actuele visibility-teksten worden private, met behoud van alle strikte secret-, credential- en sharing-regels voor latere deling. Oudere publicatieanalyse en work-order-historie blijven historisch en worden niet herschreven. Geen code- of credentialgedragswijziging.
+- Privacy: de private instelling wordt niet omzeild met anonieme requests. Geen env-bestanden, live output of benchmarks gelezen of uitgevoerd.
+- Verificatie: de exacte staged tree doorstond 200 tests en de secret-scan; onafhankelijke visibility-audit: **SHIP**.
+- Open: de goedgekeurde push en CI-evidence via geautoriseerde kanalen. De CI van `9b3ed82` blijft niet geverifieerd.
+- Volgende: MD-001-implementatie, MD-002 producer/loader/UI en andere BACKLOG-items, telkens na expliciete goedkeuring.
+- Blokkades: CI-verificatie is beperkt door de private visibility; verder geen code-blokkades.
