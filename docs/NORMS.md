@@ -19,10 +19,12 @@ Last updated: 2026-12-20
 8. Bij twijfel over scope: stop en rapporteer. Na 3× dezelfde fout: stop en rapporteer.
 9. **Dit project is PUBLIEK op GitHub** (`github.com/Marosai-it/modellen-dashboard`): nooit private namen, `/home/<user>/`-paden, interne hosts/IP's, keys/tokens of persoonlijke notities in een commit. `docs/sessions/` is gitignored (lokaal blijven). Vóór elke commit: `python3 scripts/check_secrets.py .` groen. Bij twijfel: niet committen, mens vragen.
 10. **Brainstormplannen blijven lokaal.** Nieuwe ideeën en ontwerpnotities gaan in `docs/sessions/plans/` (gitignored), niet in de publieke `docs/`-root. Publiceer een plan alleen na expliciete review en toestemming van de mens; verwijder dan lokale paden en links naar niet-publieke bestanden.
+11. **Push-close-out hoort bij de pushgoedkeuring.** Na een goedgekeurde work-order-push: verifieer de fast-forward, wacht op CI en werk de daadwerkelijke push-/CI-status bij in `NEXT_SESSION.md` en het lokale sessielog. Als publieke docs die status bevatten, commit en push dan binnen dezelfde goedkeuring één docs-only follow-up na staged-tree-verificatie en secret-scan. Bij rode CI: geen successtatus zetten, stop en rapporteer. De docs-only close-out zelf wordt alleen lokaal gelogd en start geen nieuwe publieke statusronde. Nooit amenden of force-pushen.
 
 ## Definition of done (per work order)
 
 - acceptatiecriteria uit docs/NEXT_SESSION.md aantoonbaar gehaald (test groen + commando draait);
 - `python3 -m pytest -q` groen;
 - docs/NEXT_SESSION.md afgevinkt + sessielog in docs/sessions/ (lokaal-only, gitignored — regel 9: repo is publiek; NEXT_SESSION.md is wél in git als gedeelde working memory);
+- na een goedgekeurde push: daadwerkelijke push-/CI-status volgens regel 11 bijgewerkt;
 - geen secrets in de diff.
