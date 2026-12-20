@@ -129,6 +129,24 @@ def test_model_detail_missing_metadata_uses_honest_fallbacks():
     assert api.present is True
 
 
+def test_model_detail_includes_price_history_for_each_metric():
+    info = _full_info()
+    event = HistoryEvent(
+        ts=LATER,
+        route="prices",
+        event="price_changed",
+        model=info.id,
+        detail=json.dumps({"old": {"input": 1.0}, "new": {"input": 0.7}}),
+    )
+
+    detail = build_model_detail(info, None, [event], _snapshot(info))
+
+    assert [history.metric for history in detail.price_history] == ["input", "output", "cached_input"]
+    input_history = detail.price_history[0]
+    assert input_history.series[0].current_value == 0.7
+    assert input_history.series[0].baseline_value == 1.0
+
+
 def test_model_initials_are_deterministic_and_readable():
     cases = [
         (("Mistral Large 4", ""), "ML"),

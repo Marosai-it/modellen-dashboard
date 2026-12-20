@@ -64,6 +64,44 @@ class DetailPrice:
 
 
 @dataclass
+class PricePoint:
+    ts: str
+    value: float
+    metric: str
+    currency: str
+    kind: str
+    gap_before: bool = False
+
+
+@dataclass
+class PriceSeries:
+    metric: str
+    currency: str
+    points: list[PricePoint]
+    status: str
+    baseline_value: float | None
+    current_value: float | None
+    absolute_delta: float | None
+    percent_delta: float | None
+    start_ts: str
+    end_ts: str
+    is_current: bool
+    baseline_estimated: bool
+    gap_after: bool
+
+    @property
+    def has_gaps(self) -> bool:
+        return self.gap_after or any(point.gap_before for point in self.points)
+
+
+@dataclass
+class PriceHistory:
+    metric: str
+    series: list[PriceSeries]
+    warnings: list[str]
+
+
+@dataclass
 class ModelRouteDetail:
     route: str
     label: str
@@ -87,6 +125,7 @@ class ModelDetail:
     recommended: bool
     summary: SnapshotSummary | None
     events: list[str] = field(default_factory=list)
+    price_history: list[PriceHistory] = field(default_factory=list)
 
 
 def _format_timestamp(ts: str, *, full: bool = False) -> str:
@@ -427,6 +466,209 @@ def _event_texts(info: ModelInfo, events: list[HistoryEvent]) -> list[str]:
     return [fmt_event(event) for event in ordered[:5]]
 
 
+def _graph_value(detail: dict[str, Any], metric: str) -> float | None:
+    value = detail.get(metric)
+    if not valid_price_number(value, allow_none=False) or value <= 0:
+        return None
+    return float(value)
+
+
+def _graph_currency(detail: dict[str, Any]) -> str | None:
+    value = detail.get("currency") or "USD"
+    if not isinstance(value, str):
+        return None
+    currency = value.upper()
+    return currency if valid_price_currency(currency) else None
+
+
+def _price_event_parts(event: HistoryEvent, metric: str) -> tuple[Any, Any, str | None, str | None]:
+    import json as _json
+
+    try:
+        parsed = _json.loads(event.detail)
+        old, new = parsed.get("old"), parsed.get("new")
+        if not isinstance(old, dict) or not isinstance(new, dict):
+            raise ValueError
+    except (ValueError, TypeError, AttributeError):
+        raise ValueError("Onleesbaar prijsevent overgeslagen.") from None
+    return old.get(metric), new.get(metric), _graph_currency(old), _graph_currency(new)
+
+
+def _new_price_series(metric: str, currency: str) -> PriceSeries:
+    return PriceSeries(
+        metric=metric,
+        currency=currency,
+        points=[],
+        status="no_data",
+        baseline_value=None,
+        current_value=None,
+        absolute_delta=None,
+        percent_delta=None,
+        start_ts="",
+        end_ts="",
+        is_current=False,
+        baseline_estimated=False,
+        gap_after=False,
+    )
+
+
+def build_price_history(
+    info: ModelInfo,
+    events: list[HistoryEvent],
+    snapshot: Snapshot | None,
+    metric: str = "input",
+) -> PriceHistory:
+    """Bouw prijsreeksen per valuta met stappen, observaties en expliciete gaps."""
+    if metric not in {key for key, _label in _PRICE_METRICS}:
+        raise ValueError(f"onbekende prijsmetric: {metric}")
+    display_info, current = _display_info(info, snapshot)
+    history = PriceHistory(metric=metric, series=[], warnings=[])
+    groups: dict[str, PriceSeries] = {}
+    event_groups: set[str] = set()
+    gap_pending = False
+
+    def warn(message: str, *, gap: bool = True) -> None:
+        nonlocal gap_pending
+        if message not in history.warnings:
+            history.warnings.append(message)
+        if gap:
+            gap_pending = True
+
+    def get_group(currency: str) -> PriceSeries:
+        if currency not in groups:
+            groups[currency] = _new_price_series(metric, currency)
+        return groups[currency]
+
+    def add_point(series: PriceSeries, ts: str, value: float, kind: str, gap: bool) -> None:
+        series.points.append(PricePoint(ts, float(value), metric, series.currency, kind, gap))
+        series.gap_after = False
+        if kind != "current":
+            event_groups.add(series.currency)
+
+    relevant = [event for event in events if event.event == "price_changed" and event.model == display_info.id]
+    dated = []
+    for event in relevant:
+        parsed = parse_ts(event.ts)
+        if parsed is None:
+            warn("Een prijsevent zonder geldige timestamp is overgeslagen; gappositie is onbekend.")
+        else:
+            dated.append((parsed, event.ts, event))
+    dated.sort(key=lambda item: (item[0], item[1]))
+
+    for _parsed, ts, event in dated:
+        try:
+            old_value, new_value, old_currency, new_currency = _price_event_parts(event, metric)
+        except ValueError as exc:
+            warn(str(exc))
+            continue
+        if old_currency is None or new_currency is None:
+            warn("Valuta ontbreekt of is ongeldig; prijsevent overgeslagen.")
+            continue
+        old_value = _graph_value({metric: old_value}, metric)
+        new_value = _graph_value({metric: new_value}, metric)
+
+        if old_currency != new_currency:
+            warn(f"Valuta gewijzigd van {old_currency} naar {new_currency}; reeksen zijn gesplitst.")
+            old_group = get_group(old_currency)
+            if old_value is not None:
+                kind = "baseline" if not old_group.points else "change"
+                add_point(old_group, ts, old_value, kind, gap_pending)
+            old_group.gap_after = True
+            new_group = get_group(new_currency)
+            if new_value is not None:
+                add_point(new_group, ts, new_value, "change", True)
+                gap_pending = False
+            else:
+                warn("Nieuwe prijs ontbreekt of is ongeldig na een valutawissel.")
+                new_group.gap_after = True
+                gap_pending = True
+            continue
+
+        group = get_group(new_currency)
+        point_gap = gap_pending
+        if old_value is None and new_value is not None:
+            point_gap = True
+            if not group.points:
+                group.baseline_estimated = True
+                warn("Basis ontbreekt; delta start bij eerste geldige wijziging.", gap=False)
+            else:
+                warn("Oude prijs ontbreekt of is ongeldig; gap gemarkeerd.")
+        if not group.points and old_value is not None:
+            add_point(group, ts, old_value, "baseline", point_gap)
+            point_gap = False
+        if new_value is not None:
+            add_point(group, ts, new_value, "change", point_gap or gap_pending)
+            gap_pending = False
+        else:
+            warn("Nieuwe prijs ontbreekt of is ongeldig; gap gemarkeerd.")
+            group.gap_after = True
+            gap_pending = True
+
+    current_price = display_info.price if isinstance(display_info.price, dict) else {}
+    current_value = _graph_value(current_price, metric)
+    current_currency = _graph_currency(current_price)
+    observed_ts = display_info.last_seen or (snapshot.ts if snapshot else "")
+    if not observed_ts:
+        warn("Observatietijd voor de actuele prijs ontbreekt.")
+
+    for series in groups.values():
+        if current_value is None or current_currency is None:
+            series.gap_after = True
+            warn("Actuele prijs of valuta is onbekend.", gap=False)
+            continue
+        if current_currency != series.currency:
+            series.gap_after = True
+            warn("Actuele valuta wijkt af van de reeks.", gap=False)
+            continue
+        last = series.points[-1] if series.points else None
+        if last is not None and last.ts == observed_ts and last.value == current_value:
+            series.is_current = current is not None
+            continue
+        gap = gap_pending or (last is not None and last.value != current_value)
+        if last is not None and last.value != current_value:
+            warn("Actuele prijs wijkt af zonder price_changed-event.")
+        add_point(series, observed_ts, current_value, "current", gap)
+        gap_pending = False
+        series.is_current = current is not None
+
+    if current_value is not None and current_currency is not None and current_currency not in groups:
+        had_groups = bool(groups)
+        series = get_group(current_currency)
+        add_point(series, observed_ts, current_value, "current", had_groups)
+        series.is_current = current is not None
+        if had_groups:
+            warn("Actuele valuta start een nieuwe reeks.", gap=False)
+    elif not groups:
+        get_group(current_currency or "Onbekend")
+        warn("Geen bruikbare prijsdata voor deze metric.", gap=False)
+
+    if gap_pending:
+        for series in groups.values():
+            series.gap_after = True
+
+    for series in groups.values():
+        points = series.points
+        series.baseline_value = points[0].value if points else None
+        series.current_value = points[-1].value if points else None
+        series.start_ts = points[0].ts if points else ""
+        series.end_ts = points[-1].ts if points else ""
+        if series.baseline_value is not None and series.current_value is not None:
+            series.absolute_delta = series.current_value - series.baseline_value
+            if series.baseline_value > 0:
+                series.percent_delta = series.absolute_delta / series.baseline_value * 100
+        if not points:
+            series.status = "no_data"
+        elif series.has_gaps or series.baseline_estimated or history.warnings:
+            series.status = "partial"
+        elif series.currency not in event_groups and len(points) == 1 and points[0].kind == "current":
+            series.status = "no_changes"
+        else:
+            series.status = "ok"
+
+    history.series = [groups[currency] for currency in sorted(groups)]
+    return history
+
+
 def build_model_detail(
     info: ModelInfo,
     lifespan: LifespanRow | None,
@@ -475,6 +717,10 @@ def build_model_detail(
         recommended=catalog.get("recommended") is True,
         summary=summary,
         events=_event_texts(display_info, events),
+        price_history=[
+            build_price_history(display_info, events, snapshot, metric)
+            for metric, _label in _PRICE_METRICS
+        ],
     )
 
 
