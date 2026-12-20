@@ -13,5 +13,5 @@ venv/
 # logs/
 # data/
 
-# Publiek repo: persoonlijke sessielogs blijven lokaal
+# Publiek repo: sessielogs en brainstormplannen blijven lokaal
 docs/sessions/

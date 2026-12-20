@@ -18,6 +18,7 @@ Last updated: 2026-12-20
 7. **pre_tool guard** blokkeert destructieve commando's (strict).
 8. Bij twijfel over scope: stop en rapporteer. Na 3× dezelfde fout: stop en rapporteer.
 9. **Dit project is PUBLIEK op GitHub** (`github.com/Marosai-it/modellen-dashboard`): nooit private namen, `/home/<user>/`-paden, interne hosts/IP's, keys/tokens of persoonlijke notities in een commit. `docs/sessions/` is gitignored (lokaal blijven). Vóór elke commit: `python3 scripts/check_secrets.py .` groen. Bij twijfel: niet committen, mens vragen.
+10. **Brainstormplannen blijven lokaal.** Nieuwe ideeën en ontwerpnotities gaan in `docs/sessions/plans/` (gitignored), niet in de publieke `docs/`-root. Publiceer een plan alleen na expliciete review en toestemming van de mens; verwijder dan lokale paden en links naar niet-publieke bestanden.
 
 ## Definition of done (per work order)
 
