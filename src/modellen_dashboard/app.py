@@ -24,6 +24,7 @@ from .readstate import filter_unread, load_read, mark_read
 from .sources import ROUTES
 from .updater import update_repo
 from .view import (
+    build_model_detail,
     build_rows,
     build_snapshot_summary,
     collector_busy_message,
@@ -179,6 +180,7 @@ def main(argv: list[str] | None = None) -> int:
         SnapshotSummary,
         build_events_expander,
     )
+    from .detail_view import ModelDetailDialog  # noqa: PLC0415
 
     class DashboardApp(Adw.Application):
         def __init__(self, state_dir: Path):
@@ -190,6 +192,7 @@ def main(argv: list[str] | None = None) -> int:
             self.window = None
             self.updating = False
             self.update_dialog = None
+            self.detail_dialog = None
 
         def do_activate(self):
             if self.window is not None:
@@ -223,10 +226,10 @@ def main(argv: list[str] | None = None) -> int:
             self.stack = Adw.ViewStack.new()
             self.tables = {}
             for route, title in STACK_VIEWS:
-                table = ModelTable()
+                table = ModelTable(on_details=self._open_model_detail)
                 self.tables[route] = table
                 self.stack.add_titled(table, route, title)
-            self.lifespan_table = LifespanTable()
+            self.lifespan_table = LifespanTable(on_details=self._open_model_detail)
             self.stack.add_titled(self.lifespan_table, "levensduur", "Levensduur")
             self.history_view = HistoryView()
             self.stack.add_titled(self.history_view, "geschiedenis", "Geschiedenis")
@@ -275,6 +278,32 @@ def main(argv: list[str] | None = None) -> int:
                 self.theme_root.add_css_class("dark")
             else:
                 self.theme_root.remove_css_class("dark")
+
+        def _open_model_detail(self, row) -> None:
+            model_id = row.model
+            snapshot, previous, history = load_state(self.state_dir)
+            info = snapshot.models.get(model_id) if snapshot else None
+            if info is None and previous is not None:
+                info = previous.models.get(model_id)
+            if info is None:
+                self.operation_banner.set_messages(
+                    ["Model niet gevonden in de beschikbare snapshots."],
+                    error=True,
+                )
+                return
+            lifespan = next(
+                (item for item in compute_lifespans(history, snapshot) if item.model == model_id),
+                None,
+            )
+            detail = build_model_detail(info, lifespan, history, snapshot)
+            if self.detail_dialog is not None:
+                self.detail_dialog.close()
+            self.detail_dialog = ModelDetailDialog(detail, on_close=self._detail_closed)
+            self.detail_dialog.present(self.window)
+
+        def _detail_closed(self, dialog) -> None:
+            if self.detail_dialog is dialog:
+                self.detail_dialog = None
 
         def _on_events_change(self, new_read: set[str]):
             """Herlaad inbox en Geschiedenis uit dezelfde actuele history en read-state."""

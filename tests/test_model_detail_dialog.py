@@ -131,3 +131,57 @@ def test_detail_dialog_shows_identity_routes_prices_and_timeline():
         GLib.usleep(250000)
         _drain()
     assert not dialog.get_mapped()
+
+
+def test_detail_dialog_missing_metadata_and_show_all():
+    dialog = ModelDetailDialog(_detail(_info(full=False), event_count=7))
+    dialog.present()
+    _drain()
+    try:
+        texts = _labels(dialog)
+        assert "Geen beschrijving beschikbaar." in texts
+        assert "Uitgever onbekend" in texts
+        assert "Niet bekend" in texts
+        assert dialog.events_button.get_visible()
+        assert dialog.events_button.get_label() == "Toon alle"
+        assert _children(dialog.events_box) == 5
+
+        dialog.events_button.emit("clicked")
+        _drain()
+        assert dialog.events_button.get_label() == "Toon minder"
+        assert _children(dialog.events_box) == 8  # 7 model-events + 1 prijs-event
+
+        dialog.events_button.emit("clicked")
+        _drain()
+        assert dialog.events_button.get_label() == "Toon alle"
+        assert _children(dialog.events_box) == 5
+    finally:
+        dialog.close()
+        GLib.usleep(250000)
+        _drain()
+
+
+def test_detail_dialog_avatar_contrast_in_light_and_dark():
+    style_manager = Adw.StyleManager.get_default()
+    original_scheme = style_manager.get_color_scheme()
+    provider = Gtk.CssProvider()
+    provider.load_from_path(str(CSS_PATH))
+    display = Gdk.Display.get_default()
+    Gtk.StyleContext.add_provider_for_display(display, provider, 800)
+    style_manager.set_color_scheme(Adw.ColorScheme.FORCE_LIGHT)
+    dialog = ModelDetailDialog(_detail(_info()))
+    dialog.present()
+    _drain()
+    try:
+        assert _rgb(dialog.avatar) == (247, 245, 242)
+        style_manager.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        _drain()
+        assert dialog.theme_root.has_css_class("dark")
+        assert _rgb(dialog.avatar) == (28, 26, 25)
+    finally:
+        dialog.close()
+        GLib.usleep(250000)
+        _drain()
+        Gtk.StyleContext.remove_provider_for_display(display, provider)
+        style_manager.set_color_scheme(original_scheme)
+        _drain()

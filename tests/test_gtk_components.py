@@ -266,7 +266,12 @@ def test_app_integrates_no_data_healthy_routes_actions_events_and_theme(tmp_path
             routes_checked=list(ROUTES), routes_with_prior_data=[],
         )
         events = [
-            HistoryEvent(ts=f"2026-12-20T10:01:{i:02d}+00:00", route="api", event="model_new", model=f"m{i}")
+            HistoryEvent(
+                ts=f"2026-12-20T10:01:{i:02d}+00:00",
+                route="api",
+                event="model_new",
+                model="m" if i == 0 else f"m{i}",
+            )
             for i in range(60)
         ]
         monkeypatch.setattr(app_module, "load_state", lambda _state_dir: (snapshot, None, events))
@@ -287,6 +292,21 @@ def test_app_integrates_no_data_healthy_routes_actions_events_and_theme(tmp_path
         assert "60 ongelezen (van 60)" in dashboard.events_expander.get_title()
         assert sum("model_new" in text for text in _labels(dashboard.events_expander)) == 50
         assert dashboard.stack.get_page(dashboard.history_view).get_title() == "Geschiedenis — 60 ongelezen"
+        details_button = _find_button(dashboard.tables["all"], "Details")
+        assert details_button is not None
+        details_button.emit("clicked")
+        _drain_events()
+        assert dashboard.detail_dialog is not None
+        assert dashboard.detail_dialog.detail.model_id == "m"
+        assert dashboard.detail_dialog.detail.timeline
+        dashboard.detail_dialog.close()
+        GLib.usleep(250000)
+        _drain_events()
+        assert dashboard.detail_dialog is None
+        dashboard._open_model_detail(Row(model="missing", label="Missing", routes="api", is_new=False))
+        assert "Model niet gevonden" in dashboard.operation_banner._label.get_text()
+        dashboard._set_status()
+        assert not dashboard.operation_banner.get_visible()
         mark_read = _find_button(dashboard.events_expander, "Als gelezen markeren")
         assert mark_read is not None
         events.extend(
@@ -396,6 +416,10 @@ def test_app_integrates_no_data_healthy_routes_actions_events_and_theme(tmp_path
         assert not dialog.get_mapped()
     finally:
         if dashboard is not None and dashboard.window is not None:
+            if dashboard.detail_dialog is not None:
+                dashboard.detail_dialog.close()
+                GLib.usleep(250000)
+                _drain_events()
             if dashboard.update_dialog is not None:
                 if isinstance(dashboard.update_dialog, Adw.MessageDialog):
                     dashboard.update_dialog.destroy()
