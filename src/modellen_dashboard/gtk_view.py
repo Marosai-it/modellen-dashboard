@@ -29,10 +29,10 @@ class HistoryView(Gtk.ScrolledWindow):
         self.listbox.set_selection_mode(Gtk.SelectionMode.NONE)
         self.set_child(self.listbox)
 
-    def set_events(self, events: list[HistoryEvent], read_ids: set[str], limit: int = 300) -> None:
+    def set_events(self, events: list[HistoryEvent], read_ids: set[str], limit: int | None = None) -> None:
         for child in list(self.listbox):
             self.listbox.remove(child)
-        shown = events[:limit]
+        shown = events if limit is None else events[:limit]
         for event in shown:
             label = Gtk.Label.new(fmt_event(event))
             label.set_xalign(0)

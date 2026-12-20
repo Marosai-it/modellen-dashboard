@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
-from .history import load_history
 from .model import HistoryEvent, ModelInfo, Snapshot
 
 
@@ -119,8 +117,10 @@ def build_rows(
     return rows
 
 
-def recent_events(state_dir: Path, limit: int = 50) -> list[HistoryEvent]:
-    return load_history(state_dir / "history.json")[-limit:][::-1]
+def event_slices(history: list[HistoryEvent], inbox_limit: int = 50) -> tuple[list[HistoryEvent], list[HistoryEvent]]:
+    """Geef inbox (nieuw→oud, begrensd) en volledige geschiedenis (nieuw→oud)."""
+    inbox = history[-inbox_limit:][::-1] if inbox_limit > 0 else []
+    return inbox, history[::-1]
 
 
 def fmt_event(event: HistoryEvent) -> str:

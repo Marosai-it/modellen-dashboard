@@ -115,6 +115,15 @@ def test_euro_prices_keep_currency_in_rows_and_events():
     assert "€0.7 → €0.5" in fmt_event(event)
 
 
+def test_event_slices_separate_inbox_from_full_history():
+    from modellen_dashboard.view import event_slices
+    events = [HistoryEvent(ts=f"t{i}", route="api", event="model_new", model=f"m{i}") for i in range(60)]
+    inbox, all_events = event_slices(events)
+    assert len(inbox) == 50 and len(all_events) == 60
+    assert inbox[0].model == "m59" and all_events[0].model == "m59"
+    assert event_slices(events, inbox_limit=0)[0] == []
+
+
 def test_fmt_event_normaal():
     from modellen_dashboard.model import HistoryEvent
     ev = HistoryEvent(ts="2026-12-20T13:49:00+01:00", route="api", event="model_new", model="x-1")

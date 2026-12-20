@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.6 UI en processen (review 6-app, 11, 12, 16-log)** — ✅ 2026-12-20: geschiedenis tab krijgt volledige history; `CollectorMonitor` reloadt op process-exit en toont fouten; `--refresh` wacht en propageert exitcodes; git pull draait buiten de GTK-thread; collector.log wordt per run afgekapt op 0600 in een 0700-dir; 71 tests + GTK history-smoke groen.
+
 - [x] **WO-6.5 Prijzen en events (review 7, 14, 15)** — ✅ 2026-12-20: prijsdiff negeert `updated`/`source`; parser en UI behouden EUR (en weigeren gemengde valuta in één rij); inbox sorteert op geparste tijd newest-first met strikte tests; 65 tests groen.
 
 - [x] **WO-6.4 Collector-locking (review 4)** — ✅ 2026-12-20: volledige collect geserialiseerd met `flock` op `.collect.lock` (0600), inclusief timestamp/fetch/diff/writes; deterministische lock-test en echte twee-route concurrency-test groen; 61 tests totaal.

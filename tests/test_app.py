@@ -1,0 +1,99 @@
+"""Headless tests voor collectorprocessen en UI-state."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from modellen_dashboard import app
+from modellen_dashboard.model import Snapshot
+
+
+class FakeProcess:
+    def __init__(self, returncode: int | None):
+        self.returncode = returncode
+        self.wait_called = False
+
+    def poll(self):
+        return self.returncode
+
+    def wait(self):
+        self.wait_called = True
+        return self.returncode
+
+
+def test_collector_monitor_start_running_success_and_error(tmp_path: Path, monkeypatch):
+    process = FakeProcess(None)
+    monkeypatch.setattr(app, "run_collector", lambda _state_dir: process)
+    monitor = app.CollectorMonitor(tmp_path)
+    assert monitor.start() == "started"
+    assert monitor.start() == "running"
+    assert monitor.poll() == "running"
+    process.returncode = 0
+    assert monitor.poll() == "ok"
+    assert monitor.poll() == "missing"
+
+    process = FakeProcess(2)
+    monkeypatch.setattr(app, "run_collector", lambda _state_dir: process)
+    assert monitor.start() == "started"
+    assert monitor.poll() == "error:2"
+
+
+def test_collector_monitor_reports_missing_launcher(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(app, "run_collector", lambda _state_dir: None)
+    monitor = app.CollectorMonitor(tmp_path)
+    assert monitor.start() == "missing"
+    assert monitor.poll() == "missing"
+
+
+def test_run_collector_truncates_log_and_forces_private_modes(tmp_path: Path, monkeypatch):
+    launcher = tmp_path / "collector"
+    launcher.write_text("")
+    monkeypatch.setattr(app, "COLLECT_CMD", launcher)
+    state = tmp_path / "state"
+    state.mkdir()
+    state.chmod(0o755)
+    log = state / "collector.log"
+    log.write_text("old log")
+    log.chmod(0o644)
+    process = FakeProcess(0)
+
+    def fake_popen(_cmd, stdout, stderr):
+        assert stdout is stderr
+        stdout.write(b"new log\n")
+        return process
+
+    monkeypatch.setattr(app.subprocess, "Popen", fake_popen)
+    assert app.run_collector(state) is process
+    assert log.read_text() == "new log\n"
+    assert state.stat().st_mode & 0o777 == 0o700
+    assert log.stat().st_mode & 0o777 == 0o600
+
+
+def test_main_refresh_waits_before_loading(tmp_path: Path, monkeypatch, capsys):
+    process = FakeProcess(0)
+    calls = []
+    monkeypatch.setattr(app, "run_collector", lambda _state_dir: process)
+
+    def fake_load(_state_dir):
+        calls.append("load")
+        return Snapshot(ts="2026-12-20T10:00:00+00:00", models={}), None, []
+
+    monkeypatch.setattr(app, "load_state", fake_load)
+    original_wait = process.wait
+
+    def wait():
+        calls.append("wait")
+        return original_wait()
+
+    monkeypatch.setattr(process, "wait", wait)
+    assert app.main(["--state-dir", str(tmp_path), "--dump", "--refresh"]) == 0
+    assert calls == ["wait", "load"]
+    assert process.wait_called
+    assert "Snapshot" in capsys.readouterr().out
+
+
+def test_main_refresh_propagates_collector_failure(tmp_path: Path, monkeypatch, capsys):
+    process = FakeProcess(3)
+    monkeypatch.setattr(app, "run_collector", lambda _state_dir: process)
+    monkeypatch.setattr(app, "load_state", lambda _state_dir: (_ for _ in ()).throw(AssertionError("may not load")))
+    assert app.main(["--state-dir", str(tmp_path), "--dump", "--refresh"]) == 3
+    assert "collector.log" in capsys.readouterr().err

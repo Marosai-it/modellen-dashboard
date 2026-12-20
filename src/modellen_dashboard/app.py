@@ -11,15 +11,17 @@ Gebruik:
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
-from .history import load_history, load_latest, load_previous
+from .history import ensure_private_dir, load_history, load_latest, load_previous
 from .lifespan import compute_lifespans
 from .readstate import inbox, load_read, mark_read
 from .updater import update_repo
-from .view import build_rows, dump_text, recent_events
+from .view import build_rows, dump_text, event_slices
 
 DEFAULT_STATE_DIR = Path.home() / ".local" / "state" / "modellen-dashboard"
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -36,21 +38,46 @@ def load_state(state_dir: Path):
     return snapshot, previous, history
 
 
-def run_collector(state_dir: Path) -> None:
-    """Draai de collector op de achtergrond (vibe-python via launcher).
-
-    Output gaat naar state-dir/collector.log (laatste run) — zo zie je in de UI
-    waarom een route down is (bv. OIDC reauthentication_required).
-    """
+def run_collector(state_dir: Path) -> subprocess.Popen | None:
+    """Start de collector en geef het proces terug; log bevat alleen deze run."""
     if not COLLECT_CMD.exists():
-        return
-    state_dir.mkdir(parents=True, exist_ok=True)
-    log = open(state_dir / "collector.log", "ab")  # noqa: SIM115 — leeft tijdens de app
-    subprocess.Popen(  # noqa: S603 — eigen launcher, geen user input
-        [str(COLLECT_CMD), "--state-dir", str(state_dir)],
-        stdout=log,
-        stderr=log,
-    )
+        return None
+    try:
+        ensure_private_dir(state_dir)
+        log_path = state_dir / "collector.log"
+        fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as log:
+            os.chmod(log_path, 0o600)
+            return subprocess.Popen(  # noqa: S603 — eigen launcher, geen user input
+                [str(COLLECT_CMD), "--state-dir", str(state_dir)],
+                stdout=log,
+                stderr=log,
+            )
+    except OSError:
+        return None
+
+
+class CollectorMonitor:
+    """Houd één collectorproces bij, los van GTK."""
+
+    def __init__(self, state_dir: Path):
+        self.state_dir = state_dir
+        self.process: subprocess.Popen | None = None
+
+    def start(self) -> str:
+        if self.process is not None and self.process.poll() is None:
+            return "running"
+        self.process = run_collector(self.state_dir)
+        return "missing" if self.process is None else "started"
+
+    def poll(self) -> str:
+        if self.process is None:
+            return "missing"
+        returncode = self.process.poll()
+        if returncode is None:
+            return "running"
+        self.process = None
+        return "ok" if returncode == 0 else f"error:{returncode}"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -62,7 +89,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.refresh:
-        run_collector(args.state_dir)
+        process = run_collector(args.state_dir)
+        if process is None:
+            print("Collector niet gevonden", file=sys.stderr)
+            return 1
+        returncode = process.wait()
+        if returncode != 0:
+            print(f"Collector mislukt (exit {returncode}); zie {args.state_dir / 'collector.log'}", file=sys.stderr)
+            return returncode
 
     snapshot, previous, history = load_state(args.state_dir)
     if snapshot is None:
@@ -84,6 +118,8 @@ def main(argv: list[str] | None = None) -> int:
         def __init__(self, state_dir: Path):
             super().__init__(application_id="ai.mistral.modellen-dashboard")
             self.state_dir = state_dir
+            self.collector = CollectorMonitor(state_dir)
+            self.updating = False
 
         def do_activate(self):
             win = Adw.ApplicationWindow(application=self, title="Modellen-dashboard")
@@ -136,6 +172,7 @@ def main(argv: list[str] | None = None) -> int:
             win.set_content(outer)
 
             self.reload()
+            GLib.timeout_add_seconds(1, self._poll_collector)
             GLib.timeout_add_seconds(REFRESH_SECONDS, self._auto_refresh)
             win.present()
 
@@ -152,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
             if snapshot is None:
                 self.status_label.set_text("nog geen data — draai de collector")
                 return
-            events = recent_events(self.state_dir, limit=50)
+            events, all_events = event_slices(history)
             for route, _title in ROUTE_VIEWS:
                 self.tables[route].set_rows(build_rows(snapshot, history, route=route, previous=previous))
             # Lebensdauer-tab uit history + latest
@@ -168,26 +205,55 @@ def main(argv: list[str] | None = None) -> int:
             self.events_expander.set_expanded(was_expanded or len(unread) > 0)
             self.content.prepend(self.events_expander)
             # geschiedenis-tab: álle events (gelezen dim, ongelezen gekleurd)
-            self.history_view.set_events(events, read_ids)
+            self.history_view.set_events(all_events, read_ids)
             errors = {k: v for k, v in snapshot.routes_error.items() if v}
             status = f"snapshot {snapshot.ts[:19]} — {len(snapshot.models)} modellen — routes: {snapshot.routes_ok}"
             if errors:
                 status += "  ⚠ " + "; ".join(f"{k}: {v[:70]}" for k, v in errors.items())
             self.status_label.set_text(status)
 
+        def _start_collector(self):
+            status = self.collector.start()
+            if status == "missing":
+                self.status_label.set_text("collector niet gevonden")
+            elif status == "started":
+                self.status_label.set_text("collector draait…")
+
+        def _poll_collector(self):
+            status = self.collector.poll()
+            if status in ("running", "missing"):
+                return True
+            self.reload()
+            if status.startswith("error:"):
+                self.status_label.set_text(f"collector mislukt (exit {status.split(':')[1]}); zie collector.log")
+            return True
+
         def refresh(self):
-            run_collector(self.state_dir)
-            GLib.timeout_add_seconds(8, lambda: (self.reload(), False)[1])
+            self._start_collector()
 
         def update(self):
-            msg = update_repo(REPO_ROOT)
-            run_collector(self.state_dir)
-            GLib.timeout_add_seconds(8, lambda: (self.reload(), False)[1])
+            if self.updating:
+                return
+            self.updating = True
+            self.status_label.set_text("update: git pull draait…")
+
+            def worker():
+                try:
+                    msg = update_repo(REPO_ROOT)
+                except Exception as exc:  # UI-boundary: toon een veilig type, geen credentials of paden
+                    msg = f"update mislukt: {type(exc).__name__}"
+                GLib.idle_add(self._update_done, msg)
+
+            threading.Thread(target=worker, daemon=True).start()
+
+        def _update_done(self, msg: str):
+            self.updating = False
+            self._start_collector()
             self.status_label.set_text(f"update: {msg}")
+            return False
 
         def _auto_refresh(self):
-            run_collector(self.state_dir)
-            GLib.timeout_add_seconds(20, lambda: (self.reload(), False)[1])
+            self._start_collector()
             return True  # timer blijft lopen
 
     app = DashboardApp(args.state_dir)
