@@ -1,11 +1,13 @@
 """Pure view-logica: snapshot + history → rijen voor UI/CLI. Geen GTK-import hier (headless testbaar)."""
 from __future__ import annotations
 
+import re
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from .history import parse_ts, sort_events
+from .lifespan import LifespanRow
 from .model import HistoryEvent, ModelInfo, Snapshot
 from .prices import valid_price_currency, valid_price_number
 from .sources import ROUTES
@@ -51,6 +53,40 @@ class SnapshotSummary:
     routes: list[RouteStatus]
     has_displayable_data: bool | None
     timestamp_detail: str
+
+
+@dataclass
+class DetailPrice:
+    metric: str
+    value: float | None
+    currency: str
+    display: str
+
+
+@dataclass
+class ModelRouteDetail:
+    route: str
+    label: str
+    present: bool | None
+    status: RouteStatus | None
+
+
+@dataclass
+class ModelDetail:
+    model_id: str
+    name: str
+    initials: str
+    publisher: str
+    description: str
+    context: str
+    capabilities: list[str]
+    prices: list[DetailPrice]
+    routes: list[ModelRouteDetail]
+    lifespan: LifespanRow | None
+    status: str
+    recommended: bool
+    summary: SnapshotSummary | None
+    events: list[str] = field(default_factory=list)
 
 
 def _format_timestamp(ts: str, *, full: bool = False) -> str:
@@ -302,6 +338,144 @@ def fmt_event(event: HistoryEvent) -> str:
         except (ValueError, TypeError, AttributeError):
             detail = "prijsdetails onleesbaar"
     return f"{event.ts[:19]}  [{event.route}] {event.event}  {event.model}  {detail}".rstrip()
+
+
+_PUBLISHER_NAMES = {"mistral": "Mistral", "zai": "Z.ai", "deepseek": "DeepSeek"}
+_PRICE_METRICS = (("input", "Input"), ("output", "Output"), ("cached_input", "Cached input"))
+
+
+def model_initials(name: str, model_id: str) -> str:
+    """Leid korte, deterministische initialen af uit een label of model-ID."""
+    tokens = re.findall(r"\w+", name or model_id, flags=re.UNICODE)
+    if not tokens:
+        return "?"
+    if len(tokens) == 1:
+        return tokens[0][:2].upper()[:2]
+    return "".join(token[0] for token in tokens[:2]).upper()[:2]
+
+
+def _display_info(info: ModelInfo, snapshot: Snapshot | None) -> tuple[ModelInfo, ModelInfo | None]:
+    current = snapshot.models.get(info.id) if snapshot else None
+    return current or info, current
+
+
+def _publisher_name(catalog: dict[str, Any]) -> str:
+    value = catalog.get("publisher")
+    if not isinstance(value, str) or not value.strip():
+        return "Uitgever onbekend"
+    return _PUBLISHER_NAMES.get(value.strip().lower(), value.strip().capitalize())
+
+
+def _context_text(catalog: dict[str, Any]) -> str:
+    value = catalog.get("max_context_length")
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        return "Context: niet bekend"
+    return f"Context: {value:,}".replace(",", ".") + " tokens"
+
+
+def _capability_text(catalog: dict[str, Any], key: str, label: str) -> str:
+    value = catalog.get(key)
+    if value is True:
+        return f"{label}: ja"
+    if value is False:
+        return f"{label}: nee"
+    return f"{label}: niet bekend"
+
+
+def _reasoning_text(catalog: dict[str, Any]) -> str:
+    levels = catalog.get("reasoning")
+    if levels is None:
+        return "Reasoning: niet bekend"
+    if not isinstance(levels, list) or not all(isinstance(level, str) for level in levels):
+        return "Reasoning: niet bekend"
+    if not levels:
+        return "Reasoning: nee"
+    return "Reasoning: " + ", ".join(levels)
+
+
+def _detail_prices(info: ModelInfo) -> list[DetailPrice]:
+    price = info.price if isinstance(info.price, dict) else {}
+    result = []
+    for metric, _label in _PRICE_METRICS:
+        value = price.get(metric)
+        valid = valid_price_number(value, allow_none=True)
+        raw_currency = price.get("currency") or "USD"
+        currency = raw_currency.upper() if isinstance(raw_currency, str) else ""
+        if not valid_price_currency(currency):
+            currency = "Onbekend"
+        display = _fmt_price(value, currency) if valid and currency != "Onbekend" else ""
+        result.append(DetailPrice(
+            metric=metric,
+            value=float(value) if valid and value is not None else None,
+            currency=currency,
+            display=display or "Niet bekend",
+        ))
+    return result
+
+
+def _event_texts(info: ModelInfo, events: list[HistoryEvent]) -> list[str]:
+    dated = []
+    undated = []
+    for index, event in enumerate(e for e in events if e.model == info.id):
+        parsed = parse_ts(event.ts)
+        if parsed is None:
+            undated.append(event)
+        else:
+            dated.append((parsed, index, event))
+    dated.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    ordered = [event for _parsed, _index, event in dated] + undated
+    return [fmt_event(event) for event in ordered[:5]]
+
+
+def build_model_detail(
+    info: ModelInfo,
+    lifespan: LifespanRow | None,
+    events: list[HistoryEvent],
+    snapshot: Snapshot | None,
+) -> ModelDetail:
+    """Bouw een gewhitelist presentatiemodel uit lokale snapshot- en historydata."""
+    display_info, current = _display_info(info, snapshot)
+    catalog = display_info.catalog if isinstance(display_info.catalog, dict) else {}
+    label = catalog.get("label")
+    name = label.strip() if isinstance(label, str) and label.strip() else display_info.id
+    description = catalog.get("description")
+    if not isinstance(description, str) or not description.strip():
+        description = "Geen beschrijving beschikbaar."
+    else:
+        description = description.strip()
+    summary = build_snapshot_summary(snapshot)
+    statuses = {status.route: status for status in summary.routes} if summary else {}
+    current_routes = set(current.routes) if current else set()
+    routes = [
+        ModelRouteDetail(
+            route=route,
+            label=ROUTE_LABELS[route],
+            present=None if snapshot is None else route in current_routes,
+            status=statuses.get(route),
+        )
+        for route in ROUTES
+    ]
+    status = "onbekend" if snapshot is None else "actief" if current is not None else "verdwenen"
+    return ModelDetail(
+        model_id=display_info.id,
+        name=name,
+        initials=model_initials(name, display_info.id),
+        publisher=_publisher_name(catalog),
+        description=description,
+        context=_context_text(catalog),
+        capabilities=[
+            _capability_text(catalog, "vision", "Vision"),
+            _capability_text(catalog, "function_calling", "Tools"),
+            _reasoning_text(catalog),
+        ],
+        prices=_detail_prices(display_info),
+        routes=routes,
+        lifespan=lifespan,
+        status=status,
+        recommended=catalog.get("recommended") is True,
+        summary=summary,
+        events=_event_texts(display_info, events),
+    )
 
 
 def dump_text(
