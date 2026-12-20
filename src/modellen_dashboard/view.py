@@ -7,6 +7,7 @@ from typing import Any
 
 from .history import parse_ts, sort_events
 from .model import HistoryEvent, ModelInfo, Snapshot
+from .prices import valid_price_currency, valid_price_number
 from .sources import ROUTES
 
 
@@ -289,10 +290,10 @@ def fmt_event(event: HistoryEvent) -> str:
             for field, label in (("input", "in"), ("output", "uit"), ("cached_input", "cache")):
                 o, n = old.get(field), new.get(field)
                 if o != n and not (o is None and n is not None):
-                    if any(v is not None and (isinstance(v, bool) or not isinstance(v, (int, float))) for v in (o, n)):
+                    if any(not valid_price_number(v, allow_none=False) for v in (o, n)):
                         raise ValueError("niet-numerieke prijs")
-                    currencies = (old.get("currency", "USD"), new.get("currency", "USD"))
-                    if any(not isinstance(c, str) or c.upper() not in ("USD", "EUR") for c in currencies):
+                    currencies = (old.get("currency") or "USD", new.get("currency") or "USD")
+                    if any(not valid_price_currency(c) for c in currencies):
                         raise ValueError("onbekende valuta")
                     old_symbol = _currency_symbol(currencies[0])
                     new_symbol = _currency_symbol(currencies[1])

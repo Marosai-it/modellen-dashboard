@@ -161,13 +161,14 @@ def test_main_redacts_exception_and_route_details(tmp_path: Path, monkeypatch, c
         ts="t", models={}, routes_ok={"api": False}, routes_error={"api": secret},
     )
     event = HistoryEvent(ts="t", route="api", event="route_down", detail=secret)
-    monkeypatch.setattr(collector, "collect", lambda *_args, **_kwargs: (snapshot, [event]))
+    price_event = HistoryEvent(ts="t", route="prices", event="price_changed", model="m", detail=secret)
+    monkeypatch.setattr(collector, "collect", lambda *_args, **_kwargs: (snapshot, [event, price_event]))
     assert collector.main(["--state-dir", str(tmp_path), "--routes", "api"]) == 1
     raw = capsys.readouterr().out
     payload = json.loads(raw)
     assert secret not in raw
     assert payload["routes_error"]["api"] == "zie latest.json"
-    assert payload["events"][0]["detail"] == ""
+    assert [item["detail"] for item in payload["events"]] == ["", ""]
 
 
 def test_quick_run_keeps_catalog_models_no_flap(tmp_path: Path, monkeypatch):

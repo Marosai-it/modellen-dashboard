@@ -48,8 +48,10 @@ def test_load_rejects_malformed_price_shapes(tmp_path: Path):
     path = tmp_path / "prices.json"
     path.write_text("[]", encoding="utf-8")
     assert prices.load(path) == {}
-    path.write_text(json.dumps({"version": 1, "models": {"bad": {"input": {}}, "good": {"input": 1.0}}}), encoding="utf-8")
-    assert set(prices.load(path)) == {"good"}
+    for bad in ({}, float("nan"), float("inf"), 10**1000):
+        payload = {"version": 1, "models": {"bad": {"input": bad}, "good": {"input": 1.0}}}
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        assert set(prices.load(path)) == {"good"}
 
 
 def test_load_save_roundtrip(tmp_path: Path):

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from .model import HistoryEvent, Snapshot
+from .prices import valid_price_currency, valid_price_number
 
 MAX_EVENTS = 2000
 MAX_SNAPSHOTS = 500
@@ -55,6 +56,26 @@ def _price_values(price: dict[str, Any] | None) -> dict[str, Any] | None:
         key: (price.get(key) or "USD") if key == "currency" else price.get(key)
         for key in PRICE_FIELDS
     }
+
+
+def _price_detail(price: Any) -> dict[str, Any] | None:
+    """Whitelist en valideer prijsdetail vóór het in een event wordt geserialiseerd."""
+    if not isinstance(price, dict):
+        return None
+    detail: dict[str, Any] = {}
+    for key in PRICE_FIELDS:
+        if key not in price:
+            continue
+        value = price[key]
+        if key == "currency":
+            if value is None:
+                continue
+            if not valid_price_currency(value):
+                return None
+        elif not valid_price_number(value, allow_none=True):
+            return None
+        detail[key] = value
+    return detail
 
 
 def diff(old: Snapshot | None, new: Snapshot) -> list[HistoryEvent]:
@@ -118,13 +139,16 @@ def diff(old: Snapshot | None, new: Snapshot) -> list[HistoryEvent]:
             for key in PRICE_FIELDS
         )
         if changed:
+            old_detail, new_detail = _price_detail(old_price), _price_detail(new_price)
+            if old_detail is None or new_detail is None:
+                continue
             events.append(
                 HistoryEvent(
                     ts=new.ts,
                     route="prices",
                     event="price_changed",
                     model=mid,
-                    detail=json.dumps({"old": old_price, "new": new_price}, sort_keys=True),
+                    detail=json.dumps({"old": old_detail, "new": new_detail}, sort_keys=True),
                     window=window,
                 )
             )

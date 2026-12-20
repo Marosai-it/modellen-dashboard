@@ -177,6 +177,14 @@ def test_fmt_event_never_renders_untrusted_detail():
         assert "prijsdetails onleesbaar" in text
 
 
+def test_fmt_event_rejects_invalid_numeric_prices():
+    import json
+    for value in (None, float("nan"), float("inf"), float("-inf"), 10**1000):
+        detail = json.dumps({"old": {"input": 0.7}, "new": {"input": value}})
+        event = HistoryEvent(ts="t", route="prices", event="price_changed", model="m", detail=detail)
+        assert "prijsdetails onleesbaar" in fmt_event(event)
+
+
 def test_fmt_event_normaal():
     from modellen_dashboard.model import HistoryEvent
     ev = HistoryEvent(ts="2026-12-20T13:49:00+01:00", route="api", event="model_new", model="x-1")

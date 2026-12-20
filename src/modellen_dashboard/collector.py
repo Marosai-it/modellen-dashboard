@@ -206,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
         "routes_ok": snapshot.routes_ok,
         "routes_error": {k: "zie latest.json" for k, v in snapshot.routes_error.items() if v},
         "events": [
-            {**e.to_dict(), "detail": e.detail if e.event == "price_changed" or e.detail == "route_recovery" else ""}
+            {**e.to_dict(), "detail": "route_recovery" if e.detail == "route_recovery" else ""}
             for e in events
         ],
     }

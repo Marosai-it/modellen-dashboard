@@ -276,18 +276,11 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 self.theme_root.remove_css_class("dark")
 
-        def _on_events_change(self, new_read: set[str], rebuild: bool = False):
-            """Schrijf read-state en werk inbox en Geschiedenis direct bij."""
+        def _on_events_change(self, new_read: set[str]):
+            """Herlaad inbox en Geschiedenis uit dezelfde actuele history en read-state."""
             history = load_history(self.state_dir / "history.json")
             mark_read(self.state_dir / "read.json", history, new_read)
-            if rebuild:
-                self.reload()
-                return
-            _, all_events = event_slices(history)
-            unread_count = len(filter_unread(all_events, new_read))
-            self.history_view.set_events(all_events, new_read)
-            title = f"Geschiedenis — {unread_count} ongelezen" if unread_count else "Geschiedenis"
-            self.stack.get_page(self.history_view).set_title(title)
+            self.reload()
 
         def _set_status(self):
             collector_error = has_collector_error(self.status)

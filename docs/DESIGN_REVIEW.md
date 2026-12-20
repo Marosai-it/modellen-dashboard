@@ -2,7 +2,7 @@
 
 Laatste update: 2026-12-20
 
-**Status: goedgekeurd eerste increment — WO-6.19 t/m WO-6.22 geïmplementeerd; uitgebreide controlled GTK-tests (WO-6.23) volgen.**
+**Status: eerste increment geïmplementeerd (WO-6.19 t/m WO-6.23). Onafhankelijke follow-up review: AKKOORD. Visuele desktopacceptatie en push-goedkeuring blijven bij de gebruiker.**
 
 ## Uitgangspunt
 

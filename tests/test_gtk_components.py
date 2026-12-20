@@ -10,7 +10,7 @@ gi = pytest.importorskip("gi")
 try:
     gi.require_version("Gtk", "4.0")
     gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gdk, GLib, Gtk
+    from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 except (ImportError, ValueError) as exc:
     pytest.skip(f"GTK4/libadwaita niet beschikbaar: {exc}", allow_module_level=True)
 
@@ -18,7 +18,11 @@ if not Gtk.init_check():
     pytest.skip("Geen display voor GTK-widgettests", allow_module_level=True)
 Adw.init()
 
+from modellen_dashboard import app as app_module  # noqa: E402
 from modellen_dashboard.gtk_view import ModelTable, OperationBanner, RouteStatusButton, SnapshotSummary  # noqa: E402
+from modellen_dashboard.gtk_view import build_events_expander  # noqa: E402
+from modellen_dashboard.model import HistoryEvent, ModelInfo, Snapshot  # noqa: E402
+from modellen_dashboard.sources import ROUTES  # noqa: E402
 from modellen_dashboard.view import Row, RouteStatus, SnapshotSummary as SummaryModel  # noqa: E402
 
 CSS_PATH = Path(__file__).parents[1] / "src" / "modellen_dashboard" / "style.css"
@@ -41,6 +45,31 @@ def _drain_events() -> None:
 def _rgb(widget: Gtk.Widget) -> tuple[int, int, int]:
     color = widget.get_color()
     return tuple(round(channel * 255) for channel in (color.red, color.green, color.blue))
+
+
+def _label_widgets(widget) -> list[Gtk.Label]:
+    labels = [widget] if isinstance(widget, Gtk.Label) else []
+    child = widget.get_first_child()
+    while child is not None:
+        labels.extend(_label_widgets(child))
+        child = child.get_next_sibling()
+    return labels
+
+
+def _labels(widget) -> list[str]:
+    return [label.get_text() or "" for label in _label_widgets(widget)]
+
+
+def _find_button(widget, label: str) -> Gtk.Button | None:
+    if isinstance(widget, Gtk.Button) and widget.get_label() == label:
+        return widget
+    child = widget.get_first_child()
+    while child is not None:
+        found = _find_button(child, label)
+        if found is not None:
+            return found
+        child = child.get_next_sibling()
+    return None
 
 
 def test_route_button_has_accessible_name_and_clicked_opens_popover(monkeypatch):
@@ -174,3 +203,202 @@ def test_model_table_distinguishes_no_data_from_filtered_empty():
     _drain_events()
     assert table.empty_state._title.get_text() == "Geen modellen in deze weergave."
     assert not table.empty_state._action.get_visible()
+
+
+def test_events_expander_counts_full_unread_and_stays_closed():
+    events = [
+        HistoryEvent(ts=f"2026-12-20T10:01:{i:02d}+00:00", route="api", event="model_new", model=f"m{i}")
+        for i in range(60)
+    ]
+    expander = build_events_expander(events[:50], total_count=60, unread_count=60)
+    assert not expander.get_expanded()
+    assert "60 ongelezen (van 60)" in expander.get_title()
+    assert sum("model_new" in text for text in _labels(expander)) == 50
+
+
+def test_app_integrates_no_data_healthy_routes_actions_events_and_theme(tmp_path, monkeypatch):
+    style_manager = Adw.StyleManager.get_default()
+    original_scheme = style_manager.get_color_scheme()
+    captured = {}
+    dashboard = None
+
+    original_run = Adw.Application.run
+    original_init = Adw.Application.__init__
+
+    def non_unique_init(application, *args, **kwargs):
+        kwargs["flags"] = Gio.ApplicationFlags.NON_UNIQUE
+        return original_init(application, *args, **kwargs)
+
+    monkeypatch.setattr(Adw.Application, "__init__", non_unique_init)
+
+    def run_and_quit(application, args):
+        captured["app"] = application
+        def quit_loop():
+            application.quit()
+            return False
+        GLib.timeout_add(50, quit_loop)
+        return original_run(application, args)
+
+    monkeypatch.setattr(Adw.Application, "run", run_and_quit)
+    monkeypatch.setattr(GLib, "timeout_add_seconds", lambda *_: 0)
+    monkeypatch.setattr(app_module, "load_state", lambda _state_dir: (None, None, []))
+    try:
+        assert app_module.main(["--state-dir", str(tmp_path)]) == 0
+        dashboard = captured["app"]
+        _drain_events()
+        assert dashboard.window is not None
+        assert dashboard.stack.get_visible_child_name() == "all"
+        assert not dashboard.summary_band.get_visible()
+        assert "Geen actuele gegevens beschikbaar" in dashboard.operation_banner._label.get_text()
+        first_window = dashboard.window
+        dashboard.do_activate()
+        assert dashboard.window is first_window
+
+        ts = "2026-12-20T10:00:00+00:00"
+        info = ModelInfo(id="m", routes=["api"], first_seen=ts, last_seen=ts, catalog={"label": "Model"})
+        snapshot = Snapshot(
+            ts=ts, models={"m": info}, routes_ok={route: True for route in ROUTES},
+            routes_error={route: "" for route in ROUTES},
+            routes_checked=list(ROUTES), routes_with_prior_data=[],
+        )
+        events = [
+            HistoryEvent(ts=f"2026-12-20T10:01:{i:02d}+00:00", route="api", event="model_new", model=f"m{i}")
+            for i in range(60)
+        ]
+        monkeypatch.setattr(app_module, "load_state", lambda _state_dir: (snapshot, None, events))
+        monkeypatch.setattr(app_module, "load_history", lambda _path: events)
+        dashboard.reload()
+        _drain_events()
+        assert dashboard.summary_band.get_visible()
+        assert dashboard.summary_band.headline.get_text().startswith("Bijgewerkt:")
+        assert not dashboard.operation_banner.get_visible()
+        assert dashboard.tables["all"].store.get_n_items() == 1
+        assert dashboard.tables["api"].store.get_n_items() == 1
+        assert dashboard.tables["oidc"].store.get_n_items() == 0
+        assert dashboard.stack.get_visible_child_name() == "all"
+        assert dashboard.switcher.get_parent() is dashboard.nav_row
+        assert dashboard.header.get_title_widget() is not dashboard.switcher
+        assert not hasattr(dashboard, "status_label")
+        assert not dashboard.events_expander.get_expanded()
+        assert "60 ongelezen (van 60)" in dashboard.events_expander.get_title()
+        assert sum("model_new" in text for text in _labels(dashboard.events_expander)) == 50
+        assert dashboard.stack.get_page(dashboard.history_view).get_title() == "Geschiedenis — 60 ongelezen"
+        mark_read = _find_button(dashboard.events_expander, "Als gelezen markeren")
+        assert mark_read is not None
+        events.extend(
+            HistoryEvent(ts=f"2026-12-20T10:02:{i:02d}+00:00", route="api", event="model_new", model=f"new{i}")
+            for i in range(10)
+        )
+        mark_read.emit("clicked")
+        _drain_events()
+        assert "20 ongelezen (van 70)" in dashboard.events_expander.get_title()
+        assert dashboard.stack.get_page(dashboard.history_view).get_title() == "Geschiedenis — 20 ongelezen"
+        assert sum("model_new" in text for text in _labels(dashboard.events_expander)) == 20
+        dimmed = [label for label in _label_widgets(dashboard.history_view) if "dim-label" in label.get_css_classes()]
+        assert len(dimmed) == 50
+        children = []
+        child = dashboard.content.get_first_child()
+        while child is not None:
+            children.append(child)
+            child = child.get_next_sibling()
+        assert children.index(dashboard.stack) < children.index(dashboard.events_expander)
+
+        table = dashboard.tables["all"]
+        table.search.set_text("geen-match")
+        table.filter.changed(Gtk.FilterChange.DIFFERENT)
+        _drain_events()
+        assert table.empty_state.get_visible()
+        dashboard.status.collector_exit_code = 1
+        dashboard._set_status()
+        assert not table.empty_state.get_visible()
+        dashboard.status.collector_exit_code = None
+        dashboard._set_status()
+        assert table.empty_state.get_visible()
+        table._clear_filters()
+
+        dashboard.status.collector_state = "running"
+        dashboard._set_status()
+        assert not dashboard.refresh_btn.get_sensitive() and not dashboard.update_btn.get_sensitive()
+        assert dashboard.refresh_spinner.get_visible() and dashboard.refresh_spinner.get_property("spinning")
+        assert all(button.status.kind == "busy" for button in dashboard.summary_band._route_buttons)
+        dashboard.status.collector_state = "idle"
+        dashboard._set_status()
+        assert dashboard.refresh_btn.get_sensitive() and dashboard.update_btn.get_sensitive()
+        assert not dashboard.refresh_spinner.get_visible()
+
+        assert _rgb(dashboard.refresh_btn) == (247, 245, 242)
+        assert _rgb(dashboard.update_btn) == (36, 33, 31)
+        style_manager.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        _drain_events()
+        assert dashboard.theme_root.has_css_class("dark")
+        assert _rgb(dashboard.refresh_btn) == (28, 26, 25)
+        assert _rgb(dashboard.update_btn) == (245, 242, 239)
+        style_manager.set_color_scheme(Adw.ColorScheme.FORCE_LIGHT)
+        _drain_events()
+        assert not dashboard.theme_root.has_css_class("dark")
+
+        collector_starts = []
+        monkeypatch.setattr(
+            app_module, "start_monitored_collector",
+            lambda *_: collector_starts.append(True) or "running",
+        )
+        monkeypatch.setattr(
+            app_module.threading, "Thread",
+            lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("worker mag niet starten")),
+        )
+        dashboard.update()
+        dashboard._auto_refresh()
+        assert collector_starts == []
+        dashboard.status.collector_state = "running"
+        dialog = dashboard.update_dialog
+        _find_button(dialog, "Update").emit("clicked")
+        GLib.usleep(250000)
+        _drain_events()
+        assert not dialog.get_mapped()
+        assert not dashboard.updating
+        assert "Update niet gestart" in dashboard.status.update_message
+        dashboard.status.collector_state = "idle"
+        dashboard.status.update_message = ""
+        dashboard.status.update_state = "idle"
+        dashboard._set_status()
+
+        confirmed = []
+        dashboard._start_update = lambda: confirmed.append(True)
+        dashboard.update()
+        dialog = dashboard.update_dialog
+        _find_button(dialog, "Update").emit("clicked")
+        GLib.usleep(250000)
+        _drain_events()
+        assert confirmed == [True]
+        assert dashboard.update_dialog is None
+        assert not dialog.get_mapped()
+
+        dashboard.update()
+        dialog = dashboard.update_dialog
+        _find_button(dialog, "Annuleren").emit("clicked")
+        GLib.usleep(250000)
+        _drain_events()
+        assert confirmed == [True]
+        assert dashboard.update_dialog is None
+        assert not dialog.get_mapped()
+
+        monkeypatch.setattr(Adw, "AlertDialog", None)
+        with pytest.warns(DeprecationWarning):
+            dashboard.update()
+            dialog = dashboard.update_dialog
+            _find_button(dialog, "Annuleren").emit("clicked")
+            _drain_events()
+        assert dashboard.update_dialog is None
+        assert not dialog.get_mapped()
+    finally:
+        if dashboard is not None and dashboard.window is not None:
+            if dashboard.update_dialog is not None:
+                if isinstance(dashboard.update_dialog, Adw.MessageDialog):
+                    dashboard.update_dialog.destroy()
+                else:
+                    dashboard.update_dialog.close()
+            dashboard.window.destroy()
+            _drain_events()
+            Gtk.StyleContext.remove_provider_for_display(Gdk.Display.get_default(), dashboard.css_provider)
+        style_manager.set_color_scheme(original_scheme)
+        _drain_events()

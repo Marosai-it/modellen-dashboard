@@ -6,6 +6,7 @@ tolerante regex. Bij parse-falen blijft het bestaande bestand behouden.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import tempfile
@@ -26,12 +27,26 @@ def now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="microseconds")
 
 
+def valid_price_number(value: Any, *, allow_none: bool) -> bool:
+    if value is None:
+        return allow_none
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
+def valid_price_currency(value: Any) -> bool:
+    return isinstance(value, str) and value.upper() in ("USD", "EUR")
+
+
 def _valid_price(entry: Any) -> bool:
     if not isinstance(entry, dict):
         return False
     for key in ("input", "output", "cached_input"):
-        value = entry.get(key)
-        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+        if not valid_price_number(entry.get(key), allow_none=True):
             return False
     currency = entry.get("currency")
     return currency is None or isinstance(currency, str)

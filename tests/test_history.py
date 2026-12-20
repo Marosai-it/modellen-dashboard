@@ -85,6 +85,29 @@ def test_diff_price_changed_structured_detail():
     assert detail == {"old": {"input": 1.0}, "new": {"input": 0.5}}
 
 
+def test_price_detail_whitelists_fields_and_rejects_invalid_values():
+    secret = "fake-secret-marker"
+    old = _snap("t1", {"m": ModelInfo(id="m", routes=["api"], price={"input": 1.0, "source": secret})})
+    new = _snap("t2", {"m": ModelInfo(id="m", routes=["api"], price={"input": 0.5, "extra": secret})})
+    events = diff(old, new)
+    assert [event.event for event in events] == ["price_changed"]
+    assert json.loads(events[0].detail) == {"old": {"input": 1.0}, "new": {"input": 0.5}}
+    assert secret not in events[0].detail
+
+    invalid_prices = (
+        {"input": secret},
+        {"input": float("nan")},
+        {"input": float("inf")},
+        {"input": 10**1000},
+        {"input": True},
+        {"input": 0.5, "currency": secret},
+    )
+    for price in invalid_prices:
+        old = _snap("t3", {"m": ModelInfo(id="m", routes=["api"], price={"input": 2.0})})
+        new = _snap("t4", {"m": ModelInfo(id="m", routes=["api"], price=price)})
+        assert not [event for event in diff(old, new) if event.event == "price_changed"]
+
+
 def test_diff_ignores_price_refresh_metadata():
     old = _snap("t1", {"m": ModelInfo(id="m", routes=["api"], price={"input": 1.0, "output": 2.0, "currency": "USD", "updated": "t1", "source": "a"})})
     new = _snap("t2", {"m": ModelInfo(id="m", routes=["api"], price={"input": 1.0, "output": 2.0, "currency": "USD", "updated": "t2", "source": "b"})})
