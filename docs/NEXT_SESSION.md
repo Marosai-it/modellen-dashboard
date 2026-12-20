@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.31 Budgetoverzicht design spike** — ✅ 2026-12-20: het design is geaccepteerd. MD-001 is publiek generiek zonder scriptkoppeling en blijft open voor implementatie. Het lokale, gitignored ontwerp beschrijft een GET-only collector in het bestaande vibe-python/credentialpad met uitsluitend de budgetcredential of OIDC, gewhitelist en gevalideerde `budget.json` (0600) buiten de repo en een UI die alleen dat bestand leest. Fallback is een private producer met hetzelfde contract. Er is geen implementatiecode geschreven en geen env-bestand of live output gelezen. Commit/push is goedgekeurd; exacte staged-tree-verificatie en CI-close-out volgen volgens NORMS regel 11.
+
 - [x] **WO-6.30 Backlog met stabiele ID's** — ✅ 2026-12-20: `docs/BACKLOG.md` heeft één compacte tabel met 22 rijen (MD-001 t/m MD-022) in de kolommen ID/Idee/Prioriteit/Status. Alle 22 vorige items zijn behouden, ID's zijn sequentieel en uniek en elke rij heeft vier kolommen. MD-003 onderscheidt de bestaande prijsbasis in WO-6.28 van het open archief; er zijn geen lokale plannen of private projectdetails gepubliceerd. De exacte staged tree doorstond 200 tests en de secret-scan. Feature-commit `33f8b54` is gepusht en Actions-run 50681499259 is groen.
 
 - [x] **WO-6.28 Model-detailweergave** — ✅ 2026-12-20: pure builders, ModelCell, responsieve dialoog met initialenavatar, app-integratie, prijs-stapgrafiek en model-tijdlijn zijn geïmplementeerd. Reviewfixes omvatten `close-request`, Escape, theme-disconnect bij sluiten, `has_observation`, 320 px minimumbreedte, een toetsenbordbare puntenlijst en `--dump-model`. Exact 180 tests collected en 180 passed, secret-scan schoon, onafhankelijke review **SHIP** en visuele desktopacceptatie door de gebruiker. Geen collector-/schema-wijzigingen, netwerkcalls of raw dictionaries.
@@ -81,11 +83,13 @@ Last updated: 2026-12-20
 - [x] **WO-3.1–3.3 Periodiek** — ✅ 2026-12-20: units gekopieerd naar ~/.config/systemd/user en timers draaien (quick 30 s, collect 5 min, prices dagelijks — geverifieerd via systemctl --user list-timers).
 - [x] **WO-4.4 Levensduur/flapping per alias** — ✅ 2026-12-20: `lifespan.py` (compute_lifespans: appearances/removals/flapping=weg+opnieuw, duur, per-route first_seen) + 4e tab 'Levensduur' in de ViewStack. Precies voor kortlevende test-aliases.
 
-## Slotblok (na WO-6.30)
+## Slotblok (WO-6.31 design)
 
 - Datum: 2026-12-20
-- Waar gebleven: WO-6.30 is afgerond en de feature-commit is gepusht. Er zijn geen open code-blokkades.
-- Implementatie: `docs/BACKLOG.md` heeft één compacte tabel met 22 rijen en stabiele ID's MD-001 t/m MD-022 in de kolommen ID/Idee/Prioriteit/Status. Bestaande inhoud en de korte header zijn behouden; MD-003 onderscheidt de bestaande prijsbasis van het open archief. Er zijn geen lokale plannen of private projectdetails gepubliceerd.
-- Verificatie: alle 22 vorige items zijn behouden, ID's zijn sequentieel en uniek en elke rij heeft vier kolommen. De exacte staged tree doorstond 200 tests en de secret-scan; Actions-run 50681499259 is groen.
-- Volgende: afzonderlijke work orders voor taal, refresh-interval en standaard prijsmetric; daarna prijs-history met expliciete bewaarde grenzen en archief. Andere providers blijven buiten scope.
-- Blokkades: geen.
+- Waar gebleven: WO-6.30 en zijn close-out zijn gepusht met groene CI. Het WO-6.31-design is geaccepteerd; de docs zijn nog niet gecommit.
+- Ontwerp: MD-001 is een generiek budgetoverzicht zonder scriptkoppeling. Voorkeur is een GET-only collector in het bestaande vibe-python/credentialpad met uitsluitend de budgetcredential of OIDC, die velden whitelist en valideert en gesanitiseerde `budget.json` (0600) buiten de repo schrijft. De UI leest alleen dat bestand. Als die route niet schoon hergebruikt kan worden, schrijft een private producer hetzelfde bestand.
+- Privacy: alleen het script zelf is na expliciete toestemming gelezen; geen env-bestanden, credentials of live output. Er is geen implementatiecode geschreven. Echte bedragen en accountdata blijven buiten git, CI, fixtures, logs en screenshots.
+- Verificatie: de publieke backlog behoudt 22 rijen met vier kolommen; secret-scan en diff-check zijn schoon. De exacte staged-tree-run volgt vóór een eventuele docscommit.
+- Open: de goedgekeurde push en automatische CI-close-out. Daarna zijn afzonderlijke goedkeuringen nodig voor een credential-route-spike en implementatie.
+- Volgende na design: synthetische parsers/tests voor de collector en pas daarna een afzonderlijke UI-work order. Taal, refresh-interval en prijsmetric blijven afzonderlijke vervolgscope.
+- Blokkades: geen code-blokkades; push en CI zijn nog open.
