@@ -2,31 +2,41 @@
 
 Last updated: 2026-12-20
 
-Ideeën, nog niet gepland. Prioriteit P0 (risico/nu) → P4 (nice-to-have).
+Open ideeën, nog niet gepland. Prioriteit P0 (risico/nu) → P4 (nice-to-have). Afgeronde onderdelen staan onderaan om het overzicht actueel te houden.
 
-## Publiceren op GitHub
+## P2 — eerstvolgende features
 
-- P2 — **modellen-dashboard publiek op GitHub**: analyse + checklist in docs/PUBLIC_REPO.md. Beslissen + uitvoeren (secrets-guard CI, paden parameteriseren, OIDC-route optioneel, prijs-scraping opt-in, LICENSE/SECURITY/CONTRIBUTING, schone history, remote+push).
+- **Budget-tile**: output van `~/.local/bin/mistral-budget -j` tonen in de header (API-pot vs VIBE-pot, rest, reset). Bron: bestaand script, read-only.
+- **Speedcheck-koppeling**: knop "speedcheck" die `speedcheck4` draait voor het geselecteerde model en de latency in de tabel zet (cache in state-dir).
 
-## Events-feature (brainstorm 2026-12-20, nog niets gebouwd)
+## P3 — latere features
 
-- P2 — **Gelezen/ongelezen**: stabiel event-ID (hash ts+route+event+model) op HistoryEvent; read-state in `state/read.json`; per-event toggle + "alles selecteren" + "als gelezen markeren"; ongelezen badge in expander-titel; ongelezen vet, gelezen gedimd.
-- P2 — **Levensduur per alias**: per model first_seen → removed; duur "bereikbaar"; flapping-detectie (verdwijnt + komt terug). Eventueel `first_seen_range` (interval tussen vorige/huidige snapshot) omdat de 5-min timer detectietijd ≠ echte verschijn-tijd.
-- P3 — **Prijs-geschiedenis per model**: price_changed events → prijs over tijd (grafiek).
-- P3 — **Route-propagatie**: first_seen per route (api vs oidc) → delta wie als eerste een nieuwe alias kreeg.
-- P3 — **Route-uptime** uit route_down/up events.
-- P3 — **Timeline-overzicht**: events per week/maand grafiek (Gtk.DrawingArea), filter op type/route, zoekveld in events.
-- P4 — **Vergelijkingen**: bij verwante model_new/model_removed (latest vs snapshot) side-by-side diff van ctx/caps/prijs.
-- P4 — **Export** history → CSV/JSON.
-- P2 (infra) — **retentie**: snapshot alleen wegschrijven bij echte change + 1 heartbeat/dag (nu elke 5 min → rotatie op 500 bestanden dekt maar ~3,5 dag).
+- **Prijs-geschiedenis per model**: `price_changed` events omzetten naar prijs over tijd (grafiek).
+- **Route-uptime**: beschikbaarheid per route berekenen uit `route_down`/`route_up` events.
+- **Timeline-overzicht**: events per week/maand in een grafiek (`Gtk.DrawingArea`), met filter op type/route en zoekveld in events.
+- **Probe-on-demand**: voor een model in `/v1/models` maar niet in de catalogus een 1-token completion doen om te controleren of het echt antwoordt, eventueel met `base_model` uit de response. Dit is een POST en vereist expliciete menselijke goedkeuring per actie (NORMS regel 2).
+- **Export**: snapshot exporteren naar CSV/JSON.
+- **Vergelijking**: twee modellen side-by-side tonen (context, prijs, capabilities, reasoning levels).
 
-- P2 — **Budget-tile**: output van `~/.local/bin/mistral-budget -j` tonen in de header (API-pot vs VIBE-pot, rest, reset). Bron: bestaand script, read-only.
-- P2 — **Speedcheck-koppeling**: knop "speedcheck" die `speedcheck4` draait voor het geselecteerde model en de latency in de tabel zet (cache in state-dir).
-- P3 — **Probe-on-demand**: voor een model dat in `/v1/models` staat maar niet in de catalogus (bv. `mistral-large-latest`): een 1-token completion via de route om te checken of hij écht antwoordt + eventueel `base_model` uit de response. Let op: dit is wél een POST (NORMS regel 2handhaven: alleen met expliciete mens-approval per actie).
-- P3 — **Filter/search** in de tabel (op ID, route, capability).
-- P3 — **Export**: snapshot exporteren naar CSV/JSON.
-- P4 — **Notificatie bij nieuwe alias** (notify-send), zelfde als mistral-model-watch doet — of integreer die state als extra bron.
-- P4 — **Dark/light** automatisch via Adw style manager (nu: volg systeem, default).
-- P3 — **Vergelijking**: twee modellen side-by-side (ctx, prijs, capabilities, reasoning levels).
+## P4 — nice-to-have
 
-- P4 — **Events-titel shows '(van 50)'**: dat is de limit, niet het aantal events; evt. titel alleen 'N ongelezen' tonen of limit Instelbaar maken (30/50/100/alles).
+- **Vergelijkingen bij events**: bij verwante `model_new`/`model_removed` events een side-by-side diff van context, capabilities en prijs tonen (latest vs snapshot).
+- **Export**: history exporteren naar CSV/JSON.
+- **Notificatie bij nieuwe alias**: `notify-send`, zoals mistral-model-watch doet, of die state als extra bron integreren.
+- **Events-titel**: "(van 50)" is de limit en niet het totale aantal events. Toon alleen 'N ongelezen' of maak de limit instelbaar (30/50/100/alles).
+
+## Gedeeltelijk geïmplementeerd
+
+- **Route-propagatie (P3)**: per-route `first_seen` en de kolommen 'Eerst op api'/'Eerst op oidc' bestaan al. Een expliciete delta-view die toont welke route een nieuwe alias als eerste kreeg, is nog open.
+
+## Bestaand gedrag — geen actie nodig, tenzij een override gewenst is
+
+- **Dark/light (P4)**: de app volgt het systeem al via libadwaita. Alleen een eigen handmatige override is nog niet geïmplementeerd.
+- **Basis filter/search (P3)**: zoeken op modelnaam/label, capability-filters en route-tabs zijn geïmplementeerd in WO-2.5 en WO-2.8. Uitgebreidere event-filters staan bij de timeline hierboven.
+
+## Afgerond — niet meer open
+
+- **Publiceren op GitHub (P2)**: publicatievoorbereiding, publieke repo en pushes zijn afgerond in WO-5.1 en vervolgsessies.
+- **Gelezen/ongelezen (P2)**: stabiele event-ID's, read-state, per-event toggles, select-all, 'als gelesen markeren', ongelezen-teller en dimmen zijn afgerond in WO-4.3 en vervolgfixes.
+- **Levensduur per alias (P2)**: first_seen/removed, duur en flapping-detectie zijn afgerond in WO-4.4. De optionele `first_seen_range` blijft een mogelijk verfijning, geen blokkade.
+- **Retentie (P2 infra)**: snapshots worden alleen bij echte wijzigingen plus één heartbeat per dag geschreven; genummerde snapshots roteren op 500 bestanden (WO-4.2 en WO-6.3).

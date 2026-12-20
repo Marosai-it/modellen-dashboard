@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.18 Documentatie en designreview** — ✅ 2026-12-20: BACKLOG, ROADMAP, INDEX en slotblok zijn actuele gemaakt met de door de gebruiker bevestigde CI en visuele check. Een gespecialiseerde design-agent leverde een read-only GTK-voorstel; na meerdere correctierondes op statuslogica, legacy-migratie, data-bestaan, dark mode en tokencontracten meldt de reviewer geen resterende correctness- of accessibility-blokkades. `docs/DESIGN_REVIEW.md` bevat het voorstel en de beslispunten; geen UI-code gewijzigd.
+
 - [x] **WO-6.17 CI-installfix** — ✅ 2026-12-20: een falende GNOME `gio set` geeft nu een waarschuwing om de launcher handmatig te trusten in plaats van de installatie af te breken; gegenereerde bestanden blijven gevalideerd; fake-gio regressietest en 97 tests groen. Python 3.12 was lokaal niet beschikbaar; de CI-runner moet die exacte versie nog bevestigen.
 
 - [x] **WO-6.16 Review-afsluiting** — ✅ 2026-12-20: 96 tests, secret-scan, bash-syntax, headless/GTK-smoke, native install-validatie en transient execution groen; laatste gerichte collector- en UI-reviews melden geen blokkades; slotblok en lokaal sessielog bijgewerkt.
@@ -55,13 +57,13 @@ Last updated: 2026-12-20
 - [x] **WO-3.1–3.3 Periodiek** — ✅ 2026-12-20: units gekopieerd naar ~/.config/systemd/user en timers draaien (quick 30 s, collect 5 min, prices dagelijks — geverifieerd via systemctl --user list-timers).
 - [x] **WO-4.4 Levensduur/flapping per alias** — ✅ 2026-12-20: `lifespan.py` (compute_lifespans: appearances/removals/flapping=weg+opnieuw, duur, per-route first_seen) + 4e tab 'Levensduur' in de ViewStack. Precies voor kortlevende test-aliases.
 
-## Slotblok (einde sessie)
+## Slotblok (documentatie- en designreview)
 
-- Datum: 2026-12-20 (einde sessie ~15:45)
-- Waar gebleven: main bevat WO-6.1 t/m WO-6.17. Alle 18 oorspronkelijke reviewbevindingen en de vervolgbevindingen uit twee onafhankelijke reviews zijn aangepakt; de laatste gerichte reviews melden geen blokkades.
-- Verificatie: 97 tests groen; secret-scan schoon; bash-syntax, headless dump en GTK/status-smoke groen. Native desktop/systemd-validatie en een transient execution-test met een literal-dollarpad zijn ook groen. De CI-installfix vangt een headless `gio`-fout af met een handmatige-trustwaarschuwing.
+- Datum: 2026-12-20
+- Waar gebleven: main bevat WO-6.1 t/m WO-6.18. Alle 18 oorspronkelijke reviewbevindingen en de vervolgbevindingen uit twee onafhankelijke reviews zijn aangepakt; de laatste gerichte reviews melden geen blokkades. WO-6.18 ruimt de documentatie op en laat de header en visuele hiërarchie opnieuw ontwerpen; ook de designreview meldt geen resterende blokkades, maar implementatie wacht op jouw keuze.
+- Verificatie: 97 tests groen; secret-scan schoon; bash-syntax, headless dump en GTK/status-smoke groen. Native desktop/systemd-validatie en een transient execution-test met een literal-dollarpad zijn ook groen. De nieuwste CI-run en de visuele desktopcheck zijn door de gebruiker bevestigd.
 - De identiteitsrebase is voltooid. De tree was identiek aan pre-rebase `a966d0d` en alle commits gebruiken nu de geconfigureerde Git-identiteit. De backup blijft lokaal bewaard.
-- Niet gepusht. Live Mistral/OIDC en de live pricing-pagina zijn niet opnieuw getest; er zijn geen netwerkcalls of credentials gebruikt.
-- Bekend/volgende: een visuele desktopcheck blijft aanbevolen (widget-smoke is geen volledige visuele review). De titel van 'Laatste events' toont nog "(van 50)" (BACKLOG P4).
-- Volgende sessie: visuele check; daarna BACKLOG: budget-tile (P2), speedcheck (P2), prijs-geschiedenis (P3), timeline (P3).
+- Pushstatus: code- en CI-wijzigingen tot en met `08a0195` staan op origin/main. Deze documentatie- en designupdate is nog lokaal tot aparte push-goedkeuring. Live Mistral/OIDC en de live pricing-pagina zijn niet opnieuw getest.
+- Bekend/volgende: de ruwe `snapshot`/`routes_ok`-tekst in de header is te technisch. Het designvoorstel komt in `docs/DESIGN_REVIEW.md`; implementatie gebeurt pas na akkoord. De titel van 'Laatste events' toont nog "(van 50)" (BACKLOG P4).
+- Volgende sessie: beoordeel het designvoorstel en implementeer na akkoord; daarna BACKLOG: budget-tile (P2), speedcheck (P2), prijs-geschiedenis (P3), timeline (P3).
 - Blokkades: geen.

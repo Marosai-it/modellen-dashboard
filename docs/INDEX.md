@@ -6,6 +6,7 @@ Last updated: 2026-12-20
 |---|---|
 | AGENTS.md | entry point: leesvolgorde + autoriteit + credential-constraints |
 | docs/VISION.md | wat & waarom, success-criteria |
+| docs/DESIGN_REVIEW.md | voorstel voor header, statusweergave, visuele tokens en GTK-implementatie (nog niet geïmplementeerd) |
 | docs/ARCHITECTURE.md | componenten, twee interpreters, dataflow, contracten, state-dir |
 | docs/ROADMAP.md | fasen + decision log + metrics |
 | docs/BACKLOG.md | ideeën P0–P4 |

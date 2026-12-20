@@ -7,10 +7,11 @@ Last updated: 2026-12-20
 | Fase | Work orders | Status |
 |---|---|---|
 | 0. Scaffold | project volgens projects-quickstart, docs, hooks, git init | ✅ 2026-12-20 |
-| 1. Collector (vertical slice) | WO-1.1 sources (catalog/api/oidc), WO-1.2 history diff, WO-1.3 CLI + snapshots, WO-1.4 tests | 🟡 in progress |
-| 2. UI (vertical slice) | WO-2.1 GTK4 tabel + routes/prijzen/capabilities, WO-2.2 nieuw/verdwenen sectie, WO-2.3 auto-refresh + --dump, WO-2.4 tests | ⬜ |
-| 3. Periodieke updates | WO-3.1 systemd user timer (collector elke 5 min), WO-3.2 prijs-refresh (dagelijks, docs.mistral.ai), WO-3.3 .desktop launcher | ⬜ |
-| 4. Integratie (optioneel) | WO-4.1 budget-tile uit mistral-budget, WO-4.2 speedcheck-koppeling | ⬜ (zie BACKLOG) |
+| 1. Collector (vertical slice) | WO-1.1 sources (catalog/api/oidc), WO-1.2 history diff, WO-1.3 CLI + snapshots, WO-1.4 tests | ✅ 2026-12-20 |
+| 2. UI (vertical slice) | WO-2.1 GTK4 tabel + routes/prijzen/capabilities, WO-2.2 nieuw/verdwenen sectie, WO-2.3 auto-refresh + --dump, WO-2.4 tests | ✅ 2026-12-20, inclusief visuele check door de gebruiker |
+| 3. Periodieke updates | WO-3.1 systemd user timer (collector elke 5 min), WO-3.2 prijs-refresh (dagelijks, docs.mistral.ai), WO-3.3 .desktop launcher | ✅ 2026-12-20, inclusief installatie- en CI-follow-ups |
+| 4. Review en robustness | WO-6.1 t/m WO-6.17: reviewbevindingen, state-integriteit, parser, UI, security en installatie | ✅ 2026-12-20 |
+| 5. Integratie (optioneel) | BACKLOG P2: budget-tile uit mistral-budget en speedcheck-koppeling | ⬜ (zie BACKLOG) |
 
 ## Decision log
 
@@ -25,4 +26,6 @@ Last updated: 2026-12-20
 
 ## Metrics (criterium 20)
 
-- te meten na fase 2: startup-tijd UI, aantal events per dag in history.json, prijs-refresh success-rate.
+- Te meten in volgende sessies: startup-tijd UI, aantal events per dag in history.json en prijs-refresh success-rate.
+- CI: de nieuwste run is door de gebruiker bevestigd na de `gio`-fix en de Node.js 24 action-updates.
+- Visuele review: door de gebruiker bevestigd. De technische snapshot/routes-status in de header wordt in WO-6.18 opnieuw ontworpen.
