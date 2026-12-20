@@ -118,7 +118,7 @@ def main(argv: list[str] | None = None) -> int:
             switcher.set_stack(self.stack)
             header.set_title_widget(switcher)
 
-            self.events_expander = build_events_expander([], set(), self._on_events_change)
+            self.events_expander = build_events_expander([], total_count=0, read_ids=set(), on_change=self._on_events_change)
 
             content = Gtk.Box.new(Gtk.Orientation.VERTICAL, 6)
             content.set_margin_top(6)
