@@ -7,6 +7,8 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+import pytest
+
 from modellen_dashboard import collector, sources
 from modellen_dashboard.history import load_history, load_latest
 from modellen_dashboard.model import Snapshot
@@ -226,6 +228,17 @@ def test_concurrent_collects_preserve_both_route_events(tmp_path: Path, monkeypa
     events = load_history(tmp_path / "history.json")
     assert {(e.route, e.model) for e in events if e.event == "model_new"} == {("api", "a"), ("oidc", "b")}
     assert set(load_latest(tmp_path).models) == {"a", "b"}
+
+
+def test_collect_refuses_to_overwrite_corrupt_latest(tmp_path: Path, monkeypatch):
+    latest = tmp_path / "latest.json"
+    latest.write_text("[]", encoding="utf-8")
+    before = latest.read_text(encoding="utf-8")
+    monkeypatch.setattr(sources, "api_models", lambda: (["new"], ""))
+    with pytest.raises(ValueError, match="latest.json"):
+        collector.collect(tmp_path, routes=("api",), prices_path=None, now="2026-01-01T00:00:00+00:00")
+    assert latest.read_text(encoding="utf-8") == before
+    assert not (tmp_path / "history.json").exists()
 
 
 def test_main_total_route_failure_exits_1_but_partial_failure_exits_0(tmp_path: Path, monkeypatch, capsys):

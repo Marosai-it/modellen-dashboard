@@ -54,7 +54,7 @@ UI (system python3, GTK4)
 - `snapshots/<ts>.json` — history (geroteerd, max 500 bestanden)
 - `history.json` — eventlog: `{ts, route, event, model, detail}`
 
-State-directories worden geforceerd op mode 0700 en state-bestanden op 0600. `load_previous()` kiest de nieuwste genummerde snapshot met een geparste timestamp ouder dan `latest.json`; ook als latest zelf geen genummerd bestand heeft (change-only). Ongeldige JSON-vormen worden als lege state of route-error behandeld.
+State-directories worden geforceerd op mode 0700 en state-bestanden op 0600. `load_previous()` kiest de nieuwste genummerde snapshot met een geparste timestamp ouder dan `latest.json`; ook als latest zelf geen genummerd bestand heeft (change-only). Ongeldige JSON-vormen worden als lege state of route-error behandeld. Afzonderlijke corrupte history/model-entries worden overgeslagen als er geldige entries overblijven; een volledig corrupte `history.json` of `latest.json` wordt nooit stilzwijgend overschreven — de collector stopt met een error om dataverlies te voorkomen.
 
 ## Contracten (interfaces)
 

@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.8 State-integriteit na review** — ✅ 2026-12-20: geldige history/model-entries blijven behouden bij slechte buur-entries; volledig corrupte history/latest wordt niet overschreven en collect stopt met een error; `routes_ok`/`routes_error` en `route_first_seen` krijgen typevalidatie; overbodige merge-toewijzing verwijderd; 76 tests groen.
+
 - [x] **WO-6.7 Installatie en cleanup (review 13, 17, 18)** — ✅ 2026-12-20: `install.sh` genereert desktop én systemd user units met het werkelijke repo-pad; README volgt die flow; updater-tests vergelijken exacte HEADs voor fast-forward en divergentie; ongebruikte watch-state/flapping-code verwijderd; 73 tests + install-smoke groen.
 
 - [x] **WO-6.6 UI en processen (review 6-app, 11, 12, 16-log)** — ✅ 2026-12-20: geschiedenis tab krijgt volledige history; `CollectorMonitor` reloadt op process-exit en toont fouten; `--refresh` wacht en propageert exitcodes; git pull draait buiten de GTK-thread; collector.log wordt per run afgekapt op 0600 in een 0700-dir; 71 tests + GTK history-smoke groen.

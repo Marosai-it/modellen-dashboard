@@ -53,7 +53,9 @@ class ModelInfo:
         catalog, price = data.get("catalog"), data.get("price")
         if not isinstance(routes, list) or not all(isinstance(route, str) for route in routes):
             raise ValueError("ongeldige model-routes")
-        if not isinstance(route_first_seen, dict):
+        if not isinstance(route_first_seen, dict) or not all(
+            isinstance(route, str) and isinstance(ts, str) for route, ts in route_first_seen.items()
+        ):
             raise ValueError("ongeldige route_first_seen")
         if catalog is not None and not isinstance(catalog, dict):
             raise ValueError("ongeldige catalogus-entry")
@@ -103,12 +105,26 @@ class Snapshot:
         routes_error = data.get("routes_error", {})
         if not all(isinstance(value, dict) for value in (models, routes_ok, routes_error)):
             raise ValueError("ongeldige snapshot-vorm")
+        if not all(isinstance(mid, str) for mid in models):
+            raise ValueError("ongeldige model-id")
+        if not all(isinstance(route, str) and isinstance(ok, bool) for route, ok in routes_ok.items()):
+            raise ValueError("ongeldige routes_ok")
+        if not all(isinstance(route, str) and isinstance(error, str) for route, error in routes_error.items()):
+            raise ValueError("ongeldige routes_error")
+        parsed_models: dict[str, ModelInfo] = {}
+        for mid, raw_model in models.items():
+            try:
+                parsed_models[mid] = ModelInfo.from_dict(raw_model)
+            except (ValueError, TypeError, AttributeError):
+                continue
+        if models and not parsed_models:
+            raise ValueError("geen geldige model-entries")
         # v1 → v2 migratie: prev_ts leeg, route_first_seen leeg
         return cls(
             version=SNAPSHOT_VERSION,
             ts=str(data.get("ts", "")),
             prev_ts=str(data.get("prev_ts", "")),
-            models={mid: ModelInfo.from_dict(m) for mid, m in models.items()},
+            models=parsed_models,
             routes_ok=dict(routes_ok),
             routes_error=dict(routes_error),
         )

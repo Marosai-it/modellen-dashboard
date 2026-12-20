@@ -92,7 +92,10 @@ def _collect_unlocked(
             )
         price_table = prices_mod.load(prices_path)
 
+    latest_path = state_dir / "latest.json"
     previous = load_latest(state_dir)
+    if previous is None and latest_path.exists():
+        raise ValueError("corrupt latest.json; collect stopped to preserve state")
 
     # Start UIT de vorige snapshot: routes die deze run niet meedoet (bv. catalog bij
     # --quick) behouden hun modellen/routes_ok — anders flappert alles weg+terug.
@@ -118,10 +121,7 @@ def _collect_unlocked(
             # v2: per-route first_seen
             if route not in info.route_first_seen:
                 info.route_first_seen[route] = ts
-            if previous is not None and mid in previous.models:
-                info.first_seen = previous.models[mid].first_seen
-                info.route_first_seen = {**previous.models[mid].route_first_seen, **info.route_first_seen}
-            else:
+            if previous is None or mid not in previous.models:
                 info.first_seen = ts
             info.last_seen = ts
     seen = {mid: info for mid, info in seen.items() if info.routes}

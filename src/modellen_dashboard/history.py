@@ -108,14 +108,26 @@ def diff(old: Snapshot | None, new: Snapshot) -> list[HistoryEvent]:
     return events
 
 
-def load_history(path: Path) -> list[HistoryEvent]:
+def _read_history(path: Path) -> tuple[list[HistoryEvent], bool, bool]:
+    """Geef events, geldige container en aanwezigheid van ruwe entries."""
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(raw, dict) or not isinstance(raw.get("events", []), list):
-            raise ValueError("ongeldige history-vorm")
-        return [HistoryEvent.from_dict(e) for e in raw.get("events", [])]
-    except (OSError, ValueError):
-        return []
+    except (OSError, ValueError, TypeError, AttributeError):
+        return [], False, False
+    if not isinstance(raw, dict) or not isinstance(raw.get("events", []), list):
+        return [], False, False
+    raw_events = raw.get("events", [])
+    events: list[HistoryEvent] = []
+    for entry in raw_events:
+        try:
+            events.append(HistoryEvent.from_dict(entry))
+        except (ValueError, TypeError, AttributeError):
+            continue
+    return events, True, bool(raw_events)
+
+
+def load_history(path: Path) -> list[HistoryEvent]:
+    return _read_history(path)[0]
 
 
 def _append_archive(archive_path: Path, events: list[HistoryEvent]) -> None:
@@ -135,7 +147,9 @@ def append_events(path: Path, events: list[HistoryEvent], max_events: int = MAX_
     Retourneert aantal events in history.json na append.
     """
     ensure_private_dir(path.parent)
-    current = load_history(path)
+    current, valid_container, has_entries = _read_history(path)
+    if path.exists() and (not valid_container or (has_entries and not current)):
+        raise ValueError("corrupt history.json; refusing to overwrite")
     known_ids = {e.id for e in current}
     fresh: list[HistoryEvent] = []
     for event in events:  # dedup tegen file én binnen de batch zelf

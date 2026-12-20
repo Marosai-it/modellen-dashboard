@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from modellen_dashboard.history import (
     ARCHIVE_NAME,
     append_events,
@@ -157,6 +159,50 @@ def test_load_rejects_wrong_json_shapes(tmp_path: Path):
     for raw in ([], {"events": {}}, {"events": [[]]}):
         history.write_text(json.dumps(raw), encoding="utf-8")
         assert load_history(history) == []
+
+
+def test_history_preserves_valid_entries_and_refuses_corrupt_overwrite(tmp_path: Path):
+    path = tmp_path / "history.json"
+    keep = HistoryEvent(ts="t1", route="api", event="model_new", model="keep")
+    path.write_text(json.dumps({"version": 2, "events": [keep.to_dict(), 42]}), encoding="utf-8")
+    assert [e.id for e in load_history(path)] == [keep.id]
+
+    new = HistoryEvent(ts="t2", route="api", event="model_new", model="new")
+    append_events(path, [new])
+    assert {e.model for e in load_history(path)} == {"keep", "new"}
+
+    for raw in ([], {"events": [42]}):
+        path.write_text(json.dumps(raw), encoding="utf-8")
+        before = path.read_text(encoding="utf-8")
+        with pytest.raises(ValueError, match="corrupt"):
+            append_events(path, [new])
+        assert path.read_text(encoding="utf-8") == before
+
+    path.write_text('{"version":2,"events":[]}', encoding="utf-8")
+    append_events(path, [new])
+    assert [e.model for e in load_history(path)] == ["new"]
+
+
+def test_latest_skips_bad_model_and_validates_route_value_types(tmp_path: Path):
+    latest = tmp_path / "latest.json"
+    raw = {
+        "version": 2,
+        "models": {
+            "good": {"id": "good", "routes": ["api"]},
+            "bad": {"id": "bad", "routes": "api"},
+        },
+        "routes_ok": {"api": True},
+        "routes_error": {},
+    }
+    latest.write_text(json.dumps(raw), encoding="utf-8")
+    snap = load_latest(tmp_path)
+    assert snap is not None and set(snap.models) == {"good"}
+
+    for field, value in (("routes_ok", {"api": "yes"}), ("routes_error", {"api": 123})):
+        raw["models"] = {}
+        raw[field] = value
+        latest.write_text(json.dumps(raw), encoding="utf-8")
+        assert load_latest(tmp_path) is None
 
 
 def test_snapshot_retention_and_private_permissions(tmp_path: Path, monkeypatch):
