@@ -8,15 +8,17 @@ Open ideeën, nog niet gepland. Prioriteit P0 (risico/nu) → P4 (nice-to-have).
 
 - **Budget-tile**: output van `~/.local/bin/mistral-budget -j` tonen in de header (API-pot vs VIBE-pot, rest, reset). Bron: bestaand script, read-only.
 - **Speedcheck-koppeling**: knop "speedcheck" die `speedcheck4` draait voor het geselecteerde model en de latency in de tabel zet (cache in state-dir).
+- **Model-detailweergave**: modelnaam of expliciete Details-knop opent een popover/dialog met gewhiteliste lokale metadata, routes, capabilities, prijzen, lifespan en events. Lokaal ontwerp: `docs/sessions/plans/plan-dashboard-ideas.md` (gitignored); geen raw dictionaries of credential-fragmenten.
 
 ## P3 — latere features
 
-- **Prijs-geschiedenis per model**: `price_changed` events omzetten naar prijs over tijd (grafiek).
+- **Prijs-geschiedenis per model**: `price_changed` events omzetten naar prijs over tijd (grafiek). Lokaal ontwerp: `docs/sessions/plans/plan-price-trends.md` (gitignored): voorstel voor kleine werkelijke-prijs-step-grafieken per model met tekstuele deltas en expliciete datagrenzen; archief en een observatie-log zijn vervolgscope.
 - **Route-uptime**: beschikbaarheid per route berekenen uit `route_down`/`route_up` events.
 - **Timeline-overzicht**: events per week/maand in een grafiek (`Gtk.DrawingArea`), met filter op type/route en zoekveld in events.
 - **Probe-on-demand**: voor een model in `/v1/models` maar niet in de catalogus een 1-token completion doen om te controleren of het echt antwoordt, eventueel met `base_model` uit de response. Dit is een POST en vereist expliciete menselijke goedkeuring per actie (NORMS regel 2).
 - **Export**: snapshot exporteren naar CSV/JSON.
 - **Vergelijking**: twee modellen side-by-side tonen (context, prijs, capabilities, reasoning levels).
+- **Eng/Nl-taalswitcher**: centrale vertaalcatalogus voor UI- en statuscopy, direct wisselen zonder herstart en een bewaarde voorkeur in de state-dir. De Nederlandse teksten staan nu hard-coded in `app.py`, `gtk_view.py` en `view.py`, dus dit is een cross-cutting feature. Open scope: alleen de GTK-UI, of ook `--dump` en documentatie.
 
 ## P4 — nice-to-have
 
@@ -24,6 +26,7 @@ Open ideeën, nog niet gepland. Prioriteit P0 (risico/nu) → P4 (nice-to-have).
 - **Export**: history exporteren naar CSV/JSON.
 - **Notificatie bij nieuwe alias**: `notify-send`, zoals mistral-model-watch doet, of die state als extra bron integreren.
 - **Events-titel**: "(van 50)" is de limit en niet het totale aantal events. Toon alleen 'N ongelezen' of maak de limit instelbaar (30/50/100/alles).
+- **Andere providers (voorwaardelijk)**: alleen na een concrete provider en use case. Vereist schema/provider-registry, ToS/auth/GET-only-review, consistentie met timers, SSRF/redirect-bescherming en secret-scan-uitbreiding. Lokaal ontwerp: `docs/sessions/plans/plan-dashboard-ideas.md` (gitignored); geen API-key-opslag of custom base-URL's in de UI zonder aparte security-beslissing.
 
 ## Gedeeltelijk geïmplementeerd
 
