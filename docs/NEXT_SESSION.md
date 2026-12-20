@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.24 GTK-tests isoleren** — ✅ 2026-12-20: `tests/conftest.py` start vóór GTK-import een tijdelijke Broadway-display op `127.0.0.1` en stopt die na de suite. Zonder werkende geïsoleerde display slaan GTK-tests over in plaats van op de gebruikersdesktop te openen. Geverifieerd: 133 tests groen op de automatische display, 126 passed + 1 skipped in de fallback, 7 GTK-tests groen met een bewust ongeldige start-backend, en geen achterblijvend Broadway-proces.
+
 - [x] **WO-6.23 Review-follow-up en controlled GTK-tests** — ✅ 2026-12-20: echte applicatie-activatie, no-data/gezonde overgangen, Alle routes, lees-markering met nieuwe events tussen reload en markeren, update-races, echte dialoogknoppen en fallback, thema-kleuren en heractivering zijn geautomatiseerd. Prijs-eventdetails worden bij creatie gewhitelist en gevalideerd; collector-JSON bevat geen ruwe prijsdetails meer. Gedeelde numerieke validatie weert None, NaN, oneindig en zeer grote integers zonder exceptions. Markeren herlaadt uit actuele history/read-state zodat tellers synchroon blijven. Exacte eindtree: 133 tests groen, secret-scan schoon; onafhankelijke follow-up review na vier rondes: **AKKOORD**, geen resterende blocker/major in de beoordeelde gevallen.
 
 - [x] **WO-6.22 Error- en detailredactie** — ✅ 2026-12-20: onverwachte exceptions worden type-only; collector-JSON toont geen ruwe route- of eventdetails meer. `fmt_event()` rendert alleen een vaste recovery-marker of gevalideerde prijsvelden (numeriek, USD/EUR) met een vaste fallback. Synthetische secret-tests dekken sources, collector-output en UI. Exacte staged tree: 129 tests groen en secret-scan schoon.

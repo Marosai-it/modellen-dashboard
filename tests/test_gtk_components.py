@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import gc
+import os
 import weakref
 from pathlib import Path
 
@@ -14,6 +15,8 @@ try:
 except (ImportError, ValueError) as exc:
     pytest.skip(f"GTK4/libadwaita niet beschikbaar: {exc}", allow_module_level=True)
 
+if os.environ.get("MODELLEN_DASHBOARD_SKIP_GTK"):
+    pytest.skip("Geen geïsoleerde display voor GTK-widgettests", allow_module_level=True)
 if not Gtk.init_check():
     pytest.skip("Geen display voor GTK-widgettests", allow_module_level=True)
 Adw.init()

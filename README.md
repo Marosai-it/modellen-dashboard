@@ -50,6 +50,8 @@ python3 -m pytest -q
 python3 scripts/check_secrets.py .   # secret scan (also runs in CI)
 ```
 
+GTK widget tests automatically use a temporary Broadway display bound to `127.0.0.1`, so they do not open windows on your desktop. If no isolated display can be started, GTK tests skip instead of using the desktop display.
+
 ## Layout
 
 See `docs/ARCHITECTURE.md` (components, the two interpreters, contracts), `docs/INDEX.md`, `SECURITY.md`, `CONTRIBUTING.md`.
