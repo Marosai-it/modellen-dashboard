@@ -1,0 +1,16 @@
+{
+ "version": 1,
+ "source": "seed uit ~/.vibe/config.toml (user prices) 2026-12-20; refresh via docs.mistral.ai/pricing",
+ "updated": "2026-12-20T00:00:00+00:00",
+ "models": {
+  "mistral-large-4-0": {"input": 0.7, "output": 2.1, "cached_input": 0.07, "currency": "USD", "source": "user config.toml", "updated": "2026-12-20"},
+  "mistral-large-latest": {"input": 0.7, "output": 2.1, "cached_input": 0.07, "currency": "USD", "source": "user config.toml", "updated": "2026-12-20"},
+  "mistral-small-latest": {"input": 0.15, "output": 0.6, "cached_input": 0.015, "currency": "USD", "source": "user config.toml", "updated": "2026-12-20"},
+  "codestral-latest": {"input": 0.3, "output": 0.9, "cached_input": 0.03, "currency": "USD", "source": "user config.toml", "updated": "2026-12-20"},
+  "deepseek-v4-1-flash-1017": {"input": 0.3, "output": 1.2, "cached_input": 0.007, "currency": "USD", "source": "user config.toml", "updated": "2026-12-20"},
+  "zai-glm-5-3": {"input": 1.4, "output": 4.4, "cached_input": 0.14, "currency": "USD", "source": "user config.toml", "updated": "2026-12-20"},
+  "zai-glm-5-3-flash": {"input": 0.15, "output": 0.5, "cached_input": 0.03, "currency": "USD", "source": "user config.toml", "updated": "2026-12-20"},
+  "mistral-5-0-flash": {"input": 0.21, "output": 0.6, "cached_input": 0.025, "currency": "USD", "source": "user config.toml", "updated": "2026-12-20"},
+  "mistral-5-0-nano": {"input": 0.105, "output": 0.3, "cached_input": 0.0125, "currency": "USD", "source": "user config.toml", "updated": "2026-12-20"}
+ }
+}

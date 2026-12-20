@@ -1,0 +1,22 @@
+# Hooks voor Vibe CLI — kopieer naar .vibe/hooks.toml in je project.
+# Vereist een trusted folder (vibe --trust of interactief bij het starten).
+# Pas het test-commando aan je stack aan: pytest / npm test / task test / go test ./... etc.
+# tests/test_placeholder.py laat de hook direct groen starten — vervang door echte tests.
+
+# Draai de test-suite na elke turn van de main agent.
+[[hooks]]
+name = "tests-after-turn"
+type = "post_agent"
+match = "main"
+command = "python3 -m pytest -q"
+timeout = 300.0
+description = "Test-suite draaien na elke main-agent turn"
+
+# Blokkeer destructieve shell-commando's (rm -rf /, force push, git reset --hard, ...).
+[[hooks]]
+name = "guard-destructive-commands"
+type = "pre_tool"
+match = "re:bash|process_start"
+strict = true
+command = "python3 .vibe/scripts/guard.py"
+description = "pre_tool guard tegen destructieve commando's"

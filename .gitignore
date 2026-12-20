@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Secrets — .env.example mag WEL in git
+.env
+.env.local
+
+# Runtime data (logs, data, caches) — blijft lokaal
+# logs/
+# data/

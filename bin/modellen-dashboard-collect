@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Collector voor het modellen-dashboard - draait onder de VIBE-python
+# (OIDC-route heeft vibe.core.platform_auth nodig), zelfde patroon als speedcheck4.
+#
+# Gebruik: modellen-dashboard-collect [--state-dir DIR] [--routes catalog,api,oidc] [--refresh-prices]
+set -euo pipefail
+
+# Optioneel: zelfde env-bestand als speedcheck4 (bevat keys; wordt hier alleen gesourced, nooit gelezen/gelekt)
+[ -f "$HOME/.config/mistral/env" ] && . "$HOME/.config/mistral/env"
+export MISTRAL_API_KEY MISTRAL_BUDGET_KEY 2>/dev/null || true
+
+repo="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+
+vibe_bin="$(command -v vibe || true)"
+vibe_python=""
+if [[ -n "$vibe_bin" ]]; then
+  vibe_root="$(dirname "$(dirname "$(readlink -f "$vibe_bin")")")"
+  if [[ -x "$vibe_root/bin/python" ]]; then
+    vibe_python="$vibe_root/bin/python"
+  fi
+fi
+if [[ -z "$vibe_python" ]] && python3 -c 'import vibe' >/dev/null 2>&1; then
+  vibe_python="$(command -v python3)"
+fi
+if [[ -z "$vibe_python" ]]; then
+  echo "Vibe Python niet gevonden" >&2
+  exit 1
+fi
+
+# mistral_route.py (OIDC/API routes) + project-src
+export PYTHONPATH="$repo/src:$HOME/.local/lib${PYTHONPATH:+:$PYTHONPATH}"
+exec "$vibe_python" -m modellen_dashboard.collector "$@"

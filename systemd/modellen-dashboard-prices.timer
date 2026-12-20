@@ -1,0 +1,9 @@
+[Unit]
+Description=Modellen-dashboard prijzen dagelijks verversen
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

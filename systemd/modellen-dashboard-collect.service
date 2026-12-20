@@ -1,0 +1,6 @@
+[Unit]
+Description=Modellen-dashboard collector (elke run: snapshot + history)
+
+[Service]
+Type=oneshot
+ExecStart=%h/projects/modellen-dashboard/bin/modellen-dashboard-collect

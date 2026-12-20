@@ -1,0 +1,71 @@
+# ARCHITECTURE — modellen-dashboard
+
+Last updated: 2026-12-20
+
+## Componenten
+
+```
+bin/modellen-dashboard          launcher UI (system python3, GTK4)
+bin/modellen-dashboard-collect  collector (vibe-python; kan los/systemd-timer draaien)
+src/modellen_dashboard/
+├── collector.py                data ophalen + snapshots + history (draait onder vibe-python)
+├── sources.py                  per-route model-ID's: api (env key), oidc (Vibe), catalog cache
+├── prices.py                   prijzen laden/ refreshen (data/prices.json + docs.mistral.ai)
+├── history.py                  snapshot-diff → events (new/removed/price-change)
+├── model.py                    datamodel: ModelInfo, Snapshot, HistoryEvent
+├── app.py                      GTK4/Adw UI (system python3) + --dump (headless/CLI)
+└── __main__.py                 `python3 -m modellen_dashboard.app`
+data/prices.json                gecachte prijzen (source + last_updated per entry)
+tests/                          pytest: diff/history/prices parsing/snapshot schema
+systemd/                        user units: collector timer (elke 5 min)
+```
+
+## Twee interpreters — dit is expres
+
+| Proces | Interpreter | Waarom |
+|---|---|---|
+| collector | **vibe-python** (`~/.local/share/uv/tools/mistral-vibe/bin/python`, val terug op `python3` met `import vibe`) | OIDC-route gebruikt `vibe.core.platform_auth` / `CliOidcPlatformCredentialProvider` (zelfde patroon als `~/.local/bin/speedcheck4`) |
+| UI | **system python3** | heeft pygobject/GTK4 (`gi`); de vibe-python heeft geen `gi` |
+
+De UI leest alleen JSON-snapshots uit de state-dir — nooit live credentials. De collector is het enige proces dat credentials aanraakt, via `~/.local/lib/mistral_route.py` (hergebruik, niet kopiëren).
+
+## Dataflow
+
+```
+collector (vibe-python)
+  ├─ sources.catalog_models()   → ~/.vibe/model_catalog_cache.json (read-only; per-credential entries)
+  ├─ sources.api_models()       → GET /v1/models met MISTRAL_BUDGET_KEY|MISTRAL_API_KEY (via mistral_route)
+  ├─ sources.oidc_models()      → GET /v1/models via Vibe OIDC (via mistral_route)
+  ├─ history: diff vs vorige snapshot → events (model_new / model_removed / price_changed)
+  └─ schrijft: state-dir/snapshots/<ts>.json, latest.json, history.json (append, max N events)
+
+UI (system python3, GTK4)
+  ├─ leest state-dir/latest.json + history.json
+  ├─ auto-refresh elke 5 min: spawnt collector via bin/modellen-dashboard-collect (subprocess)
+  └─ rendert tabel + "nieuw/verdwenen" + prijzen; --dump print platte tabel (headless/CI)
+```
+
+## State-dir (buiten de repo, zoals mistral-model-watch)
+
+`~/.local/state/modellen-dashboard/`
+
+- `latest.json` — meest recente snapshot (schema versie 1)
+- `snapshots/YYYYMMDD-HHMMSS.json` — history (geroteerd, max bv. 500 bestanden)
+- `history.json` — eventlog: `{ts, route, event, model, detail}`
+
+## Contracten (interfaces)
+
+- `model.py`: `ModelInfo(id, routes: set[str], first_seen: str, last_seen: str, catalog: dict|None, price: dict|None)`, `Snapshot(version, ts, models: dict[str, ModelInfo], routes_ok: dict[str,bool])`, `HistoryEvent(ts, route, event, model, detail)`.
+- `collector.collect(state_dir, routes=("catalog","api","oidc")) -> Snapshot`
+- `history.diff(old: Snapshot, new: Snapshot) -> list[HistoryEvent]`
+- `prices.load(path) -> dict[str, PriceEntry]`; `prices.refresh(path, fetcher=...) -> bool`
+- CLI-contract collector: exit 0 bij succes (ook als een route faalt — dan `routes_ok[route]=false` + event `route_down`), exit 1 bij totale failure. Output: JSON summary op stdout.
+
+## Prijzen (periodiek updaten)
+
+`data/prices.json` in de repo = seed/curated (prijzen zoals op docs.mistral.ai, plus eigen config). `prices.refresh()` fetcht `https://docs.mistral.ai/pricing` (best effort, timeout 15s) en parseert model + in/out-prijzen; bij parse-falen: behoud bestaande file, wel event `price_refresh_failed`. De systemd-timer draait de collector elke 5 min; de prijs-refresh draait los daarvan (dagelijks) via `collector --refresh-prices` — zie ROADMAP.
+
+## Seguridad
+
+- Geen secrets in repo, logs of snapshots. `.env` in `.gitignore`. Collector logt NOOIT de key (mistral_route print geen key).
+- State-dir mode 0700, bestanden 0600 (zelfde als mistral_model_watch).

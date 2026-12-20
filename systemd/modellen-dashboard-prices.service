@@ -1,0 +1,6 @@
+[Unit]
+Description=Modellen-dashboard prijs-refresh (docs.mistral.ai/pricing)
+
+[Service]
+Type=oneshot
+ExecStart=%h/projects/modellen-dashboard/bin/modellen-dashboard-collect --routes catalog --refresh-prices

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# UI-launcher voor het modellen-dashboard — draait op SYSTEM python3 (GTK4/pygobject).
+# Gebruik: modellen-dashboard [--dump] [--state-dir DIR]
+set -euo pipefail
+repo="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+export PYTHONPATH="$repo/src${PYTHONPATH:+:$PYTHONPATH}"
+exec python3 -m modellen_dashboard.app "$@"

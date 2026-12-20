@@ -1,0 +1,26 @@
+# NORMS — modellen-dashboard (bindend)
+
+Last updated: 2026-12-20
+
+## Wie beslist wat
+
+- **Mens**: visie, scope, prioriteiten, acceptatiecriteria, security-beslissingen, pushen.
+- **Agent**: implementeert alléén de actieve work order uit docs/NEXT_SESSION.md, binnen de acceptatiecriteria. Beslist NOOIT zelf dat iets "klaar" is.
+
+## Harde regels
+
+1. **Geen secrets in git, logs, snapshots of screenshots.** `.env` staat in `.gitignore` en wordt nooit gelezen door agents (ook niet "om te testen"). Credentials gaan via env (`MISTRAL_BUDGET_KEY`/`MISTRAL_API_KEY`) of Vibe-OIDC (`mistral_route.py`). Check vóór elke commit: `git diff --cached` bevat geen key-materiaal.
+2. **Read-only naar Mistral.** De app/collector doet nóóit POST/PUT/DELETE tegen de API. Alleen GET (`/v1/models`, catalogus, pricing-docs).
+3. **Tests zijn de spec.** Schrijf/uitbreid tests vóór of mét code. Nooit een bestaande test aanpassen om groen te krijgen.
+4. **Eén work order per commit**, max diff ~500 lines; ref in commit message (`WO-1.2: ...`).
+5. **Geen force-push**, clean checkout, commit zo snel mogelijk. Push alleen door de mens/orchestrator.
+6. **post_agent hook** draait `python3 -m pytest -q` na elke main-turn; rood = stoppen en onderzoeken.
+7. **pre_tool guard** blokkeert destructieve commando's (strict).
+8. Bij twijfel over scope: stop en rapporteer. Na 3× dezelfde fout: stop en rapporteer.
+
+## Definition of done (per work order)
+
+- acceptatiecriteria uit docs/NEXT_SESSION.md aantoonbaar gehaald (test groen + commando draait);
+- `python3 -m pytest -q` groen;
+- docs/NEXT_SESSION.md afgevinkt + sessielog in docs/sessions/;
+- geen secrets in de diff.
