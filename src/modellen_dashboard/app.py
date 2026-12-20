@@ -30,6 +30,7 @@ from .view import (
     collector_busy_message,
     collector_failure_message,
     collector_unavailable_message,
+    dump_model_detail,
     dump_text,
     event_slices,
 )
@@ -143,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Mistral modellen-dashboard (GTK4)")
     parser.add_argument("--state-dir", type=Path, default=DEFAULT_STATE_DIR)
     parser.add_argument("--dump", action="store_true", help="print platte tabel en exit (headless)")
+    parser.add_argument("--dump-model", metavar="MODEL_ID", help="print detail, prijsreeksen en tijdlijn voor één model")
     parser.add_argument("--route", choices=[r for r, _ in STACK_VIEWS], help="route om te dumpen (standaard: all)")
     parser.add_argument("--refresh", action="store_true", help="collector nu draaien vóór tonen")
     args = parser.parse_args(argv)
@@ -158,6 +160,22 @@ def main(argv: list[str] | None = None) -> int:
             return returncode
 
     snapshot, previous, history = load_state(args.state_dir)
+    if args.dump_model is not None:
+        if snapshot is None:
+            print("Geen snapshot gevonden — draai eerst bin/modellen-dashboard-collect", file=sys.stderr)
+            return 1
+        info = snapshot.models.get(args.dump_model)
+        if info is None and previous is not None:
+            info = previous.models.get(args.dump_model)
+        if info is None:
+            print("Model niet gevonden in de beschikbare snapshots.", file=sys.stderr)
+            return 1
+        lifespan = next(
+            (item for item in compute_lifespans(history, snapshot) if item.model == args.dump_model),
+            None,
+        )
+        print(dump_model_detail(build_model_detail(info, lifespan, history, snapshot)))
+        return 0
     if args.dump:
         if snapshot is None:
             print("Geen snapshot gevonden — draai eerst bin/modellen-dashboard-collect", file=sys.stderr)

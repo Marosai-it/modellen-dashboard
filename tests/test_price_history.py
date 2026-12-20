@@ -144,3 +144,47 @@ def test_price_history_invalid_values_and_timestamps_become_gaps():
 def test_price_history_rejects_unknown_metric():
     with pytest.raises(ValueError, match="metric"):
         build_price_history(_info(), [], _snapshot(_info()), "unknown")
+
+
+def test_price_history_marks_missing_current_observation():
+    info = _info(0.7)
+    events = [
+        _event(T1, {"input": 1.0, "currency": "USD"}, {"input": 0.85, "currency": "USD"}),
+        _event(T2, {"input": 0.85, "currency": "USD"}, {"input": 0.7, "currency": "USD"}),
+    ]
+    info.price = None
+
+    history = build_price_history(info, events, _snapshot(info), "input")
+
+    series = history.series[0]
+    assert series.has_observation is False
+    assert series.current_value == 0.7  # historische waarde blijft voor de grafiek behouden
+
+
+def test_price_history_marks_last_known_observation_for_removed_model():
+    info = _info(0.7, last_seen=T2)
+    event = _event(T2, {"input": 0.85, "currency": "USD"}, {"input": 0.7, "currency": "USD"})
+    snapshot = _snapshot(info, T2)
+    snapshot.models = {}
+
+    history = build_price_history(info, [event], snapshot, "input")
+
+    series = history.series[0]
+    assert series.has_observation is True
+    assert series.is_current is False
+
+
+def test_price_history_sorts_mixed_timezones_by_instant():
+    earlier = "2026-12-20T14:05:03+01:00"  # 13:05 UTC
+    later = "2026-12-20T13:30:00+00:00"  # 13:30 UTC
+    info = _info(0.6, last_seen=T3)
+    events = [
+        _event(later, {"input": 0.8, "currency": "USD"}, {"input": 0.7, "currency": "USD"}),
+        _event(earlier, {"input": 1.0, "currency": "USD"}, {"input": 0.8, "currency": "USD"}),
+    ]
+
+    history = build_price_history(info, events, _snapshot(info), "input")
+
+    series = history.series[0]
+    assert [point.value for point in series.points] == [1.0, 0.8, 0.7, 0.6]
+    assert series.start_ts == earlier

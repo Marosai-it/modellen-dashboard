@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import json
 
+from modellen_dashboard import app as app_module
 from modellen_dashboard.lifespan import LifespanRow
 from modellen_dashboard.model import HistoryEvent, ModelInfo, Snapshot
 from modellen_dashboard.sources import ROUTES
-from modellen_dashboard.view import build_model_detail, model_initials
+from modellen_dashboard.view import build_model_detail, dump_model_detail, model_initials
 
 TS = "2026-12-20T10:00:00+00:00"
 LATER = "2026-12-20T11:00:00+00:00"
@@ -165,6 +166,45 @@ def test_model_detail_excludes_unknown_event_types():
     assert detail.timeline == []
     assert "credential-fragment" not in repr(detail)
     assert "raw_secret_event" not in repr(detail)
+
+
+def test_dump_model_detail_contains_history_without_raw_details():
+    info = _full_info()
+    events = [
+        HistoryEvent(ts=TS, route="api", event="model_new", model=info.id, detail="credential-fragment"),
+        HistoryEvent(
+            ts=LATER,
+            route="prices",
+            event="price_changed",
+            model=info.id,
+            detail=json.dumps({"old": {"input": 1.0}, "new": {"input": 0.7}}),
+        ),
+    ]
+    detail = build_model_detail(info, _lifespan(info), events, _snapshot(info))
+
+    text = dump_model_detail(detail)
+
+    assert "Mistral Large 4" in text
+    assert "Prijsverloop input" in text
+    assert "Tijdlijn:" in text
+    assert "Prijs gedaald" in text
+    assert "credential-fragment" not in text
+    assert "catalog_sources" not in text
+    assert "{" not in text
+
+
+def test_main_dump_model_outputs_detail_and_rejects_missing_model(tmp_path, monkeypatch, capsys):
+    info = _full_info()
+    monkeypatch.setattr(app_module, "load_state", lambda _state_dir: (_snapshot(info), None, []))
+
+    assert app_module.main(["--state-dir", str(tmp_path), "--dump-model", info.id]) == 0
+    output = capsys.readouterr()
+    assert "Mistral Large 4" in output.out
+    assert "Prijsverloop input" in output.out
+
+    assert app_module.main(["--state-dir", str(tmp_path), "--dump-model", "missing"]) == 1
+    error = capsys.readouterr()
+    assert "Model niet gevonden" in error.err
 
 
 def test_model_initials_are_deterministic_and_readable():

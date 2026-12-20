@@ -88,6 +88,7 @@ class PriceSeries:
     is_current: bool
     baseline_estimated: bool
     gap_after: bool
+    has_observation: bool = False
 
     @property
     def has_gaps(self) -> bool:
@@ -99,6 +100,39 @@ class PriceHistory:
     metric: str
     series: list[PriceSeries]
     warnings: list[str]
+
+
+def format_price_series_summary(series: PriceSeries, metric: str) -> str:
+    """Eén eerlijke samenvatting voor chart, dialoog en CLI."""
+    label = metric.replace("_", " ").capitalize()
+    if not series.points:
+        return f"{label}: geen prijsdata in de bewaarde historie."
+    if not series.has_observation:
+        observed = _format_timestamp(series.end_ts, full=True)
+        return f"{label}: Niet bekend. Delta niet beschikbaar. Laatste geldige observatie: {observed}."
+    current = _fmt_price(series.current_value, series.currency) if series.current_value is not None else "Niet bekend"
+    if not series.is_current:
+        current = f"Laatst bekend: {current}"
+    delta_label = "Delta" if series.is_current else "Historische delta"
+    delta = (
+        f"{series.absolute_delta:+g} {series.currency}/Mtok"
+        if series.absolute_delta is not None else "niet beschikbaar"
+    )
+    percent = f"{series.percent_delta:+.1f}%" if series.percent_delta is not None else "niet beschikbaar"
+    if series.status == "no_changes":
+        status = "Geen prijswijzigingen in de bewaarde historie."
+    else:
+        status = (
+            f"Periode: {_format_timestamp(series.start_ts, full=True)} – "
+            f"{_format_timestamp(series.end_ts, full=True)}."
+        )
+    if series.baseline_estimated:
+        status += " Delta vanaf eerste geldige wijziging."
+    return f"{label}: {current} · {delta_label} {delta} ({percent}) · {status}"
+
+
+def _point_kind_label(kind: str) -> str:
+    return {"baseline": "basis", "change": "wijziging", "current": "actueel"}.get(kind, kind)
 
 
 @dataclass
@@ -663,7 +697,9 @@ def build_price_history(
     def add_point(series: PriceSeries, ts: str, value: float, kind: str, gap: bool) -> None:
         series.points.append(PricePoint(ts, float(value), metric, series.currency, kind, gap))
         series.gap_after = False
-        if kind != "current":
+        if kind == "current":
+            series.has_observation = True
+        else:
             event_groups.add(series.currency)
 
     relevant = [event for event in events if event.event == "price_changed" and event.model == display_info.id]
@@ -743,6 +779,7 @@ def build_price_history(
             continue
         last = series.points[-1] if series.points else None
         if last is not None and last.ts == observed_ts and last.value == current_value:
+            series.has_observation = True
             series.is_current = current is not None
             continue
         gap = gap_pending or (last is not None and last.value != current_value)
@@ -844,6 +881,68 @@ def build_model_detail(
         ],
         timeline=build_model_timeline(display_info, events),
     )
+
+
+def dump_model_detail(detail: ModelDetail) -> str:
+    """Platte tekst voor één model, inclusief prijsreeksen en tijdlijn."""
+    lines = [
+        detail.name,
+        f"Model-ID: {detail.model_id}",
+        f"Publisher: {detail.publisher}",
+        f"Status: {detail.status}",
+        detail.description,
+        detail.context,
+        *detail.capabilities,
+        "Prijzen per Mtok:",
+    ]
+    for price in detail.prices:
+        lines.append(f"  {price.metric}: {price.display} ({price.currency})")
+    lines.append("Routes:")
+    for route in detail.routes:
+        if route.present is None:
+            presence = "onbekend"
+        else:
+            presence = "aanwezig" if route.present else "niet aanwezig"
+        status = route.status.label if route.status else "Status onbekend"
+        lines.append(f"  {route.label}: {presence}; {status}")
+    if detail.lifespan is not None:
+        row = detail.lifespan
+        lines.append("Levensduur:")
+        lines.append(f"  Eerste: {_format_timestamp(row.first_seen, full=True)}")
+        lines.append(f"  Laatste: {_format_timestamp(row.last_seen, full=True)}")
+        lines.append(f"  Duur: {row.duration_text() or 'Niet bekend'}")
+        lines.append(f"  # nieuw: {row.appearances}; # weg: {row.removals}; flapping: {row.flapping}")
+        for route in detail.routes:
+            timestamp = row.route_first.get(route.route, "")
+            value = _format_timestamp(timestamp, full=True) if timestamp else "Niet bekend"
+            lines.append(f"  Eerst op {route.label}: {value}")
+    if detail.summary is not None:
+        lines.append(detail.summary.headline)
+        if detail.summary.detail:
+            lines.append(detail.summary.detail)
+    for history in detail.price_history:
+        lines.append(f"Prijsverloop {history.metric}:")
+        for warning in history.warnings:
+            lines.append(f"  Let op: {warning}")
+        if not history.series:
+            lines.append("  Geen prijsreeksen.")
+        for series in history.series:
+            lines.append(f"  {series.currency}: {format_price_series_summary(series, history.metric)}")
+            for point in series.points:
+                gap = " [gap]" if point.gap_before else ""
+                lines.append(
+                    f"    {_format_timestamp(point.ts, full=True)} · "
+                    f"{_point_kind_label(point.kind)} · {_fmt_price(point.value, series.currency)}{gap}"
+                )
+            if series.gap_after:
+                lines.append("    … gap aan het einde van de reeks")
+    lines.append("Tijdlijn:")
+    if not detail.timeline:
+        lines.append("  Geen events voor dit model in de bewaarde historie.")
+    for event in detail.timeline:
+        detail_text = f" · {event.detail}" if event.detail else ""
+        lines.append(f"  {event.display_ts} · {event.text}{detail_text}")
+    return "\n".join(lines)
 
 
 def dump_text(

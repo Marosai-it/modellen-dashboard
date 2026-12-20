@@ -12,6 +12,7 @@ export MISTRAL_API_KEY=...        # API route; the OIDC route additionally needs
 python3 -m pytest -q              # tests
 bin/modellen-dashboard-collect    # collect first snapshot
 bin/modellen-dashboard --dump     # headless table
+bin/modellen-dashboard --dump-model mistral-large-4-0  # model detail, price history and timeline
 bin/modellen-dashboard            # GTK4 UI
 ```
 
