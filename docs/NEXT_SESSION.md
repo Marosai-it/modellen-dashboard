@@ -15,8 +15,9 @@ Last updated: 2026-12-20
 - [x] **WO-2.8 Multi-select capability-filter** — ✅ 2026-12-20: checkboxes (vision/tools/reasoning/zonder catalogus) ipv dropdown, AND-semantiek via `view.row_matches`; headless geverifieerd (all3→1, vision→2, zonder-catalogus→1 van 3).
 - [x] **WO-4.1 Event-semantiek + robuustheid** (goedgekeurd 2026-12-20 na nano-review): event-ID (hash), ts met microseconden, dedup in append_events, geroteerde events archiveren naar `history-archive.jsonl`, route-storm fix (geen model-events voor routes met routes_ok=false; route-herstel = route_up + detail=route_recovery), catalog-route error propageren.
 - [x] **WO-4.2 Snapshot v2 + change-only + quick poll**: schema v2 met per-route `route_first_seen` + detectie-venster (`prev_ts` op snapshot, `window` op event), v1 migreert gracieus; snapshot alleen bij change + heartbeat/dag; `--quick` mode (alleen api+oidc /v1/models) + systemd timer elke 30 s.
-- [ ] **WO-4.3 Gelezen/ongelezen UI** (na 4.1): read.json (prunen bij load), per-event toggle + select-all + "als gelezen markeren", ongelezen badge in expander.
-- [~] **WO-3.1–3.3 Periodiek** — unit-files + .desktop klaar in `systemd/`; ⬜ enablen op de desktop (`systemctl --user enable --now ...`).
+- [x] **WO-4.3 Gelezen/ongelezen UI** — ✅ 2026-12-20: `readstate.py` (read.json, prune bij load), expander met per-event checkbox + select-all + 'Als gelezen markeren', titel toont 'M ongelezen', auto-open bij ongelezen, gelezen=dim.
+- [x] **WO-3.1–3.3 Periodiek** — ✅ 2026-12-20: units gekopieerd naar ~/.config/systemd/user en timers draaien (quick 30 s, collect 5 min, prices dagelijks — geverifieerd via systemctl --user list-timers).
+- [x] **WO-4.4 Levensduur/flapping per alias** — ✅ 2026-12-20: `lifespan.py` (compute_lifespans: appearances/removals/flapping=weg+opnieuw, duur, per-route first_seen) + 4e tab 'Levensduur' in de ViewStack. Precies voor kortlevende test-aliases.
 
 ## Slotblok (einde sessie)
 

@@ -16,6 +16,8 @@ import sys
 from pathlib import Path
 
 from .history import load_history, load_latest, load_previous
+from .lifespan import compute_lifespans
+from .readstate import load_read, mark_read
 from .updater import update_repo
 from .view import build_rows, dump_text, recent_events
 
@@ -70,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     gi.require_version("Adw", "1")
     from gi.repository import Adw, GLib, Gtk  # noqa: PLC0415
 
-    from .gtk_view import ModelTable, build_events_expander  # noqa: PLC0415
+    from .gtk_view import LifespanTable, ModelTable, build_events_expander  # noqa: PLC0415
 
     class DashboardApp(Adw.Application):
         def __init__(self, state_dir: Path):
@@ -95,18 +97,20 @@ def main(argv: list[str] | None = None) -> int:
             self.status_label.add_css_class("dim-label")
             header.pack_end(self.status_label)
 
-            # ViewStack met per-route frames + switcher in de header
+            # ViewStack met per-route frames + Lebensdauer-frame + switcher in de header
             self.stack = Adw.ViewStack.new()
             self.tables = {}
             for route, title in ROUTE_VIEWS:
                 table = ModelTable()  # Box-subclass: constructor gebruiken, niet .new()
                 self.tables[route] = table
                 self.stack.add_titled(table, route, title)
+            self.lifespan_table = LifespanTable()
+            self.stack.add_titled(self.lifespan_table, "levensduur", "Levensduur")
             switcher = Adw.ViewSwitcher.new()  # Adw.ViewStack hoort bij Adw.ViewSwitcher
             switcher.set_stack(self.stack)
             header.set_title_widget(switcher)
 
-            self.events_expander = build_events_expander([])
+            self.events_expander = build_events_expander([], set(), self._on_events_change)
 
             content = Gtk.Box.new(Gtk.Orientation.VERTICAL, 6)
             content.set_margin_top(6)
@@ -127,6 +131,13 @@ def main(argv: list[str] | None = None) -> int:
             GLib.timeout_add_seconds(REFRESH_SECONDS, self._auto_refresh)
             win.present()
 
+        def _on_events_change(self, new_read: set[str], rebuild: bool = False):
+            """Read-state wegschrijven (prune gebeurt in load_read); bij rebuild de expander verversen."""
+            history = load_history(self.state_dir / "history.json")
+            mark_read(self.state_dir / "read.json", history, new_read)
+            if rebuild:
+                self.reload()
+
         def reload(self):
             snapshot, previous, history = load_state(self.state_dir)
             if snapshot is None:
@@ -135,12 +146,15 @@ def main(argv: list[str] | None = None) -> int:
             events = recent_events(self.state_dir, limit=50)
             for route, _title in ROUTE_VIEWS:
                 self.tables[route].set_rows(build_rows(snapshot, history, route=route, previous=previous))
-            # events-expander vervangen door een verse
+            # Lebensdauer-tab uit history + latest
+            self.lifespan_table.set_rows(compute_lifespans(history, snapshot))
+            # events-expander vervangen door een verse, met read-state (gepruned tegen history)
+            read_ids = load_read(self.state_dir / "read.json", {e.id for e in history})
             self.content.remove(self.events_expander)
-            self.events_expander = build_events_expander(events)
+            self.events_expander = build_events_expander(events, read_ids, self._on_events_change)
             self.content.prepend(self.events_expander)
             self.status_label.set_text(
-                f"snapshot {snapshot.ts} — {len(snapshot.models)} modellen — routes: {snapshot.routes_ok}"
+                f"snapshot {snapshot.ts[:19]} — {len(snapshot.models)} modellen — routes: {snapshot.routes_ok}"
             )
 
         def refresh(self):

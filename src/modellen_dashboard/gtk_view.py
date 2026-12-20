@@ -58,46 +58,41 @@ def _sorter(attr: str, numeric: bool = False) -> Gtk.CustomSorter:
     return Gtk.CustomSorter.new(compare)
 
 
-class ModelTable(Gtk.Box):
-    """Eén frame: filter-balk + sorteerbare tabel. set_rows() vult 'm."""
+class DataTable(Gtk.Box):
+    """Generieke sorteerbare tabel: COLUMNS = [(titel, attr, numeric)]; items hebben .row."""
 
-    COLUMNS = [
-        ("Model", "model", False),
-        ("Status", None, False),  # nieuw/verdwenen marker (niet sorteerbaar)
-        ("Routes", "routes", False),
-        ("Sinds", "first_seen", False),
-        ("Context", "context_value", True),
-        ("Capabilities", "capabilities", False),
-        ("Prijs in", "price_in_value", True),
-        ("Prijs uit", "price_out_value", True),
-    ]
+    COLUMNS: list[tuple[str, str | None, bool]] = [("Model", "model", False)]
+    FIRST_SORT_COLUMN = "Model"
 
-    def __init__(self):
+    def __init__(self, with_filter: bool = False):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
 
-        toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        self.search = Gtk.SearchEntry()
-        self.search.set_placeholder_text("filter op modelnaam…")
-        self.search.set_hexpand(True)
-        self.search.connect("search-changed", lambda *_: self.filter.changed(Gtk.FilterChange.DIFFERENT))
-        toolbar.append(self.search)
-        # multi-select capabilities: checkboxes, AND-semantiek (alles aangevinkt = alles vereist)
-        self.cap_checks: dict[str, Gtk.CheckButton] = {}
-        for key, label_text in CAP_LABELS:
-            btn = Gtk.CheckButton.new_with_label(label_text)
-            btn.connect("toggled", lambda *_: self.filter.changed(Gtk.FilterChange.DIFFERENT))
-            self.cap_checks[key] = btn
-            toolbar.append(btn)
-        self.append(toolbar)
-
-        # Gio.ListStore (NIET Gtk.ListStore — de Gtk-override faalt PyGObject's Gio.ListModel-check)
-        self.store = Gio.ListStore.new(RowObject)
+        self.store = Gio.ListStore.new(RowObject)  # Gio.ListStore! (Gtk.ListStore faalt de Gio.ListModel-check)
         self.filter = Gtk.CustomFilter.new(lambda item, _ud=None: self._predicate(item))
         self.filter_model = Gtk.FilterListModel()
         self.filter_model.set_model(self.store)
         self.filter_model.set_filter(self.filter)
         self.sort_model = Gtk.SortListModel()
         self.sort_model.set_model(self.filter_model)
+
+        if with_filter:
+            toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            self.search = Gtk.SearchEntry()
+            self.search.set_placeholder_text("filter op modelnaam…")
+            self.search.set_hexpand(True)
+            self.search.connect("search-changed", lambda *_: self.filter.changed(Gtk.FilterChange.DIFFERENT))
+            toolbar.append(self.search)
+            # multi-select capabilities: checkboxes, AND-semantiek
+            self.cap_checks: dict[str, Gtk.CheckButton] = {}
+            for key, label_text in CAP_LABELS:
+                btn = Gtk.CheckButton.new_with_label(label_text)
+                btn.connect("toggled", lambda *_: self.filter.changed(Gtk.FilterChange.DIFFERENT))
+                self.cap_checks[key] = btn
+                toolbar.append(btn)
+            self.append(toolbar)
+        else:
+            self.search = None
+            self.cap_checks = {}
 
         selection = Gtk.SingleSelection()
         selection.set_model(self.sort_model)
@@ -111,16 +106,18 @@ class ModelTable(Gtk.Box):
             col.set_resizable(True)
             if attr is not None:
                 col.set_sorter(_sorter(attr, numeric))
-                if title == "Model":
+                if title == self.FIRST_SORT_COLUMN:
                     self.sort_model.set_sorter(col.get_sorter())
             self.column_view.append_column(col)
 
-        scroll = Gtk.ScrolledWindow.new()
+        scroll = Gtk.ScrolledWindow()
         scroll.set_child(self.column_view)
         scroll.set_vexpand(True)
         self.append(scroll)
 
     def _predicate(self, item: RowObject) -> bool:
+        if self.search is None:
+            return True
         caps = {key for key, btn in self.cap_checks.items() if key in CAP_KEYS and btn.get_active()}
         without_catalog = self.cap_checks["zonder catalogus"].get_active()
         return row_matches(item.row, self.search.get_text(), caps, without_catalog)
@@ -132,13 +129,59 @@ class ModelTable(Gtk.Box):
         item.set_child(label)
 
     def _bind_cell(self, factory, item, title):
-        row: Row = item.get_item().row  # item uit het (gesorteerde) view-model
+        row = item.get_item().row  # item uit het (gesorteerde) view-model
         label = item.get_child()
         label.remove_css_class("success")
         label.remove_css_class("error")
+        label.remove_css_class("dim-label")
+        label.set_markup(self._cell_text(row, title))
+
+    def _cell_text(self, row, title: str) -> str:
+        return str(getattr(row, self._attr_for(title), ""))
+
+    def _attr_for(self, title: str) -> str:
+        for t, attr, _numeric in self.COLUMNS:
+            if t == title:
+                return attr or ""
+        return ""
+
+    def set_rows(self, rows: list) -> None:
+        objects = [RowObject(r) for r in rows]
+        self.store.splice(0, self.store.get_n_items(), objects)
+
+
+class ModelTable(DataTable):
+    """Eén route-frame: filter-balk + sorteerbare modeltabel."""
+
+    COLUMNS = [
+        ("Model", "model", False),
+        ("Status", None, False),  # nieuw/verdwenen marker (niet sorteerbaar)
+        ("Routes", "routes", False),
+        ("Sinds", "first_seen", False),
+        ("Context", "context_value", True),
+        ("Capabilities", "capabilities", False),
+        ("Prijs in", "price_in_value", True),
+        ("Prijs uit", "price_out_value", True),
+    ]
+
+    def __init__(self):
+        super().__init__(with_filter=True)
+
+    def _cell_text(self, row: Row, title: str) -> str:
         if title == "Model":
-            label.set_text(row.model + ("  ★" if row.recommended else ""))
-        elif title == "Status":
+            return row.model + ("  ★" if row.recommended else "")
+        if title == "Status":
+            return ""  # aparte afhandeling in _bind_cell
+        mapping = {"Routes": "routes", "Sinds": "first_seen", "Context": "context",
+                   "Capabilities": "capabilities", "Prijs in": "price_in", "Prijs uit": "price_out"}
+        return str(getattr(row, mapping.get(title, ""), ""))
+
+    def _bind_cell(self, factory, item, title):
+        row: Row = item.get_item().row
+        label = item.get_child()
+        label.remove_css_class("success")
+        label.remove_css_class("error")
+        if title == "Status":
             if row.is_new:
                 label.set_text("★ nieuw")
                 label.add_css_class("success")  # groen
@@ -148,30 +191,152 @@ class ModelTable(Gtk.Box):
             else:
                 label.set_text("")
         else:
-            label.set_text(str(getattr(row, {"Routes": "routes", "Sinds": "first_seen", "Context": "context",
-                                            "Capabilities": "capabilities", "Prijs in": "price_in",
-                                            "Prijs uit": "price_out"}[title], "")))
-
-    def set_rows(self, rows: list[Row]) -> None:
-        self._rows = [RowObject(r) for r in rows]
-        self.store.splice(0, self.store.get_n_items(), self._rows)
+            label.set_text(self._cell_text(row, title))
 
 
-def build_events_expander(events: list[HistoryEvent], limit: int = 30) -> Adw.ExpanderRow:
-    """Uitklapbaar 'Laatste events'-blok; nieuw groen, verdwenen rood, warnings oranje."""
-    expander = Adw.ExpanderRow(title=f"Laatste events ({len(events)})")
-    listbox = Gtk.ListBox.new()
-    listbox.set_selection_mode(Gtk.SelectionMode.NONE)
-    for event in events[:limit]:
+class LifespanTable(DataTable):
+    """Vierde frame: levensduur/flapping per alias (uit history-events)."""
+
+    COLUMNS = [
+        ("Model", "model", False),
+        ("Status", "status", False),
+        ("Eerste keer", "first_seen", False),
+        ("Laatste keer", "last_seen", False),
+        ("Duur", "duration_s", True),
+        ("# nieuw", "appearances", True),
+        ("# weg", "removals", True),
+        ("Flapping", "flapping", False),
+        ("Eerst op api", "route_api", False),
+        ("Eerst op oidc", "route_oidc", False),
+    ]
+    FIRST_SORT_COLUMN = "Model"
+
+    def __init__(self):
+        super().__init__(with_filter=False)
+
+    def set_rows(self, rows) -> None:
+        # route_first dict plat slaan naar route_api / route_oidc velden
+        for r in rows:
+            r.route_api = r.route_first.get("api", "")[:19]
+            r.route_oidc = r.route_first.get("oidc", "")[:19]
+            r.flapping_text = "ja" if r.flapping else ""
+        objects = [RowObject(r) for r in rows]
+        self.store.splice(0, self.store.get_n_items(), objects)
+
+    _flap_attr = "flapping_text"
+
+    def _cell_text(self, row, title: str) -> str:
+        if title == "Flapping":
+            return "★ ja" if row.flapping else ""
+        if title == "Eerst op api":
+            return row.route_first.get("api", "")[:19]
+        if title == "Eerst op oidc":
+            return row.route_first.get("oidc", "")[:19]
+        if title == "Duur":
+            return row.duration_text()
+        if title in ("Eerste keer", "Laatste keer"):
+            return getattr(row, {"Eerste keer": "first_seen", "Laatste keer": "last_seen"}[title])[:19]
+        return super()._cell_text(row, title)
+
+    def _bind_cell(self, factory, item, title):
+        row = item.get_item().row
+        label = item.get_child()
+        label.remove_css_class("success")
+        label.remove_css_class("error")
+        label.remove_css_class("warning")
+        if title == "Status" and row.status == "verdwenen":
+            label.set_text("✕ verdwenen")
+            label.add_css_class("error")
+        elif title == "Flapping" and row.flapping:
+            label.set_text("★ ja")
+            label.add_css_class("warning")
+        else:
+            label.set_text(self._cell_text(row, title))
+
+
+def build_events_expander(
+    events: list[HistoryEvent],
+    read_ids: set[str] | None = None,
+    on_change=None,
+    limit: int = 30,
+) -> Adw.ExpanderRow:
+    """Uitklapbaar 'Laatste events'-blok met gelezen/ongelezen.
+
+    - kleuren: nieuw groen, verdwenen rood, route/prijs warning (EVENT_CSS); gelezen = dim-label
+    - titel toont ongelezen: 'Laatste events (N) — M ongelezen'; expander klapt open bij ongelezen
+    - header: select-all checkbox + 'Als gelezen markeren' knop
+    - on_change(new_read_ids, rebuild=False): bij elke wijziging; rebuild=True → hele expander herbouwen
+    """
+    read_ids = read_ids or set()
+    shown = events[:limit]
+    unread = sum(1 for e in shown if e.id not in read_ids)
+    title = f"Laatste events ({len(events)})"
+    if unread:
+        title += f" — {unread} ongelezen"
+    expander = Adw.ExpanderRow(title=title)
+    expander.set_expanded(unread > 0)
+
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+
+    header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+    select_all = Gtk.CheckButton.new_with_label("alles selecteren")
+    mark_btn = Gtk.Button.new_with_label("Als gelezen markeren")
+    header.append(select_all)
+    header.append(mark_btn)
+    box.append(header)
+
+    current_read = set(read_ids)
+
+    def emit(rebuild: bool = False):
+        if on_change:
+            on_change(set(current_read), rebuild=rebuild)
+        n = sum(1 for e in shown if e.id not in current_read)
+        expander.set_title(f"Laatste events ({len(events)})" + (f" — {n} ongelezen" if n else ""))
+
+    def on_toggle(btn, event_id, label):
+        if btn.get_active():
+            current_read.add(event_id)
+            label.add_css_class("dim-label")
+        else:
+            current_read.discard(event_id)
+            label.remove_css_class("dim-label")
+        emit()
+
+    def on_mark_all(*_):
+        current_read.update(e.id for e in shown)
+        emit(rebuild=True)
+
+    def on_select_all(btn, *_):
+        if btn.get_active():
+            current_read.update(e.id for e in shown)
+        else:
+            current_read.difference_update(e.id for e in shown)
+        emit(rebuild=True)
+
+    mark_btn.connect("clicked", on_mark_all)
+    select_all.connect("toggled", on_select_all)
+
+    for event in shown:
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        is_read = event.id in current_read
+        check = Gtk.CheckButton()
+        check.set_active(is_read)
         text = f"{event.ts[:19]}  [{event.route}] {event.event}  {event.model} {event.detail}".rstrip()
         label = Gtk.Label.new(text)
         label.set_xalign(0)
-        label.set_ellipsize(3)
+        label.set_hexpand(True)
+        label.set_ellipsize(Pango.EllipsizeMode.END)
         css = EVENT_CSS.get(event.event)
-        if css:
+        if css and not is_read:
             label.add_css_class(css)
-        listbox.append(label)
-    if not events:
-        listbox.append(Gtk.Label.new("nog geen events"))
-    expander.add_row(listbox)
+        if is_read:
+            label.add_css_class("dim-label")
+        check.connect("toggled", on_toggle, event.id, label)
+        row.append(check)
+        row.append(label)
+        box.append(row)
+
+    if not shown:
+        box.append(Gtk.Label.new("nog geen events"))
+    expander.add_row(box)
     return expander
