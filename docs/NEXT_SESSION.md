@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [ ] **WO-6.30 Backlog met stabiele ID's** — 🟡 2026-12-20: de gebruiker koos één volledige compacte tabel. `docs/BACKLOG.md` is lokaal omgezet naar 22 rijen (MD-001 t/m MD-022) met ID/Idee/Prioriteit/Status; bestaande inhoud en de korte header blijven behouden, zonder lokale plannen of private projectdetails. MD-003 markeert de bestaande prijsbasis in WO-6.28 en het open archief. Structuurcontrole: 22 vorige items zijn 22 tabelrijen geworden, met sequentiële unieke ID's en vier kolommen per rij; secret-scan en diff-check zijn schoon. Commit/push is goedgekeurd; exacte staged-tree-verificatie en CI-close-out volgen volgens NORMS regel 11.
+
 - [x] **WO-6.28 Model-detailweergave** — ✅ 2026-12-20: pure builders, ModelCell, responsieve dialoog met initialenavatar, app-integratie, prijs-stapgrafiek en model-tijdlijn zijn geïmplementeerd. Reviewfixes omvatten `close-request`, Escape, theme-disconnect bij sluiten, `has_observation`, 320 px minimumbreedte, een toetsenbordbare puntenlijst en `--dump-model`. Exact 180 tests collected en 180 passed, secret-scan schoon, onafhankelijke review **SHIP** en visuele desktopacceptatie door de gebruiker. Geen collector-/schema-wijzigingen, netwerkcalls of raw dictionaries.
 
 - [x] **WO-6.29 Veilige instellingen: thema-override** — ✅ 2026-12-20: **Instellingen** staat links in de header en biedt drie radiokeuzes (Systeem/Licht/Donker) zonder geneste popup via de gedeelde `Adw.StyleManager`; een succesvolle keuze sluit de popover en **Sluiten** is altijd beschikbaar. `settings.json` is versie 1, atomair geschreven in de private state-dir (0600), met corrupte-file-fallback en **Opnieuw opslaan** na een save-fout. Hoofdvenster, detail-dialoog en chart volgen dezelfde thema-status. Exact 200 tests groen, secret-scan schoon, drie onafhankelijke reviewrondes **SHIP** en visuele desktopacceptatie. De wijziging is in twee lokale commits gepusht; Actions-run 50680140759 is groen voor secret-scan en test. Taal, refresh-interval en prijsmetric zijn afzonderlijke vervolg-work orders. Geen API-keys, provider-wijzigingen of andere providers.
@@ -79,11 +81,12 @@ Last updated: 2026-12-20
 - [x] **WO-3.1–3.3 Periodiek** — ✅ 2026-12-20: units gekopieerd naar ~/.config/systemd/user en timers draaien (quick 30 s, collect 5 min, prices dagelijks — geverifieerd via systemctl --user list-timers).
 - [x] **WO-4.4 Levensduur/flapping per alias** — ✅ 2026-12-20: `lifespan.py` (compute_lifespans: appearances/removals/flapping=weg+opnieuw, duur, per-route first_seen) + 4e tab 'Levensduur' in de ViewStack. Precies voor kortlevende test-aliases.
 
-## Slotblok (na WO-6.29)
+## Slotblok (WO-6.30)
 
 - Datum: 2026-12-20
-- Waar gebleven: WO-6.29 is afgerond, visueel geaccepteerd en de feature-commits zijn gepusht. Er zijn geen open code-blokkades.
-- Implementatie: **Instellingen** links in de header met drie radiokeuzes en zonder geneste popup, versioned atomic `settings.json` in de private state-dir en toepassing via de gedeelde `Adw.StyleManager`. Een succesvolle keuze sluit de popover; **Sluiten** is altijd beschikbaar. Bestaande `notify::dark`-handlers werken hoofdvenster, detail-dialoog en chart bij. Save-fouten houden de popover open, tonen geen paden of exceptions en bieden **Opnieuw opslaan**.
-- Verificatie: exacte staged trees met 198 en 200 tests groen, secret-scan schoon, drie onafhankelijke reviewrondes **SHIP** en visuele desktopacceptatie. Actions-run 50680140759 is groen voor secret-scan en test.
-- Volgende: afzonderlijke work orders voor taal, refresh-interval en standaard prijsmetric; daarna prijs-history met expliciete bewaarde grenzen en archief. Andere providers blijven buiten scope.
-- Blokkades: geen.
+- Waar gebleven: WO-6.29 en zijn close-out zijn gepusht met groene CI. WO-6.30 is lokaal geïmplementeerd maar nog niet gecommit.
+- Implementatie: `docs/BACKLOG.md` heeft één compacte tabel met 22 rijen en stabiele ID's MD-001 t/m MD-022 in de kolommen ID/Idee/Prioriteit/Status. Bestaande inhoud en de korte header zijn behouden; MD-003 onderscheidt de bestaande prijsbasis van het open archief. Er zijn geen lokale plannen of private projectdetails gepubliceerd.
+- Verificatie: alle 22 vorige items zijn behouden, ID's zijn sequentieel en uniek, elke rij heeft vier kolommen en secret-scan en diff-check zijn schoon. De exacte staged-tree-run volgt vóór de commit.
+- Open: de goedgekeurde push en daarna de automatische CI-close-out volgens NORMS regel 11.
+- Volgende na afronding: afzonderlijke work orders voor taal, refresh-interval en standaard prijsmetric; daarna prijs-history met expliciete bewaarde grenzen en archief.
+- Blokkades: geen code-blokkades; push en CI zijn nog open.
