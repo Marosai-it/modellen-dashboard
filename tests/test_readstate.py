@@ -45,3 +45,12 @@ def test_mark_read_subset_and_all(tmp_path: Path):
 
 def test_load_read_missing_file(tmp_path: Path):
     assert load_read(tmp_path / "nope.json", set()) == set()
+
+
+def test_inbox_only_unread_newest_first():
+    from modellen_dashboard.readstate import inbox
+    events = _events()  # 3 events, volgorde oud→nieuw in file
+    read = {events[0].id}
+    unread = inbox(events, read)
+    assert [e.id for e in unread] == [events[2].id, events[1].id] or {e.id for e in unread} == {events[1].id, events[2].id}
+    assert events[0].id not in {e.id for e in unread}

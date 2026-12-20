@@ -18,6 +18,35 @@ from gi.repository import Adw, Gio, GObject, Gtk, Pango  # noqa: E402
 from .model import HistoryEvent  # noqa: E402
 from .view import CAP_KEYS, Row, fmt_event, row_matches  # noqa: E402
 
+
+class HistoryView(Gtk.ScrolledWindow):
+    """Tab 'Geschiedenis': álle events (gelezen = dim, ongelezen = gekleurd)."""
+
+    def __init__(self):
+        super().__init__()
+        self.set_vexpand(True)
+        self.listbox = Gtk.ListBox()
+        self.listbox.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.set_child(self.listbox)
+
+    def set_events(self, events: list[HistoryEvent], read_ids: set[str], limit: int = 300) -> None:
+        for child in list(self.listbox):
+            self.listbox.remove(child)
+        shown = events[:limit]
+        for event in shown:
+            label = Gtk.Label.new(fmt_event(event))
+            label.set_xalign(0)
+            label.set_ellipsize(Pango.EllipsizeMode.END)
+            if event.id in read_ids:
+                label.add_css_class("dim-label")
+            else:
+                css = EVENT_CSS.get(event.event)
+                if css:
+                    label.add_css_class(css)
+            self.listbox.append(label)
+        if not shown:
+            self.listbox.append(Gtk.Label.new("nog geen events"))
+
 CAP_LABELS = [("vision", "vision"), ("tools", "tools"), ("reasoning", "reasoning"), ("zonder catalogus", "zonder catalogus")]
 
 EVENT_CSS = {
@@ -255,27 +284,24 @@ class LifespanTable(DataTable):
 
 
 def build_events_expander(
-    events: list[HistoryEvent],
+    unread_events: list[HistoryEvent],
+    total_count: int,
     read_ids: set[str] | None = None,
     on_change=None,
-    limit: int = 30,
 ) -> Adw.ExpanderRow:
-    """Uitklapbaar 'Laatste events'-blok met gelezen/ongelezen.
+    """Inbox 'Laatste events': toont ALLEEN ongelezen events.
 
-    - kleuren: nieuw groen, verdwenen rood, route/prijs warning (EVENT_CSS); gelezen = dim-label
-    - titel toont ongelezen: 'Laatste events (N) — M ongelezen'; expander klapt open bij ongelezen
-    - header: select-all checkbox + 'Als gelezen markeren' knop
-    - on_change(new_read_ids, rebuild=False): bij elke wijziging; rebuild=True → hele expander herbouwen
+    - per-event checkbox = selectie; 'alles selecteren' = alles selecteren
+    - 'Als gelezen markeren' markeert de selectie (of alles als niets geselecteerd) als gelezen
+      en verwijdert die rijen direct uit de inbox (in-place, geen rebuild)
+    - titel: 'Laatste events — N ongelezen (van M)'; leeg → 'geen ongelezen events'
+    - on_change(new_read_ids): app slaat read-state op
     """
     read_ids = read_ids or set()
-    shown = events[:limit]
-    unread = sum(1 for e in shown if e.id not in read_ids)
-    title = f"Laatste events — {unread} ongelezen (van {len(events)})" if unread else f"Laatste events ({len(events)}, alles gelezen)"
-    expander = Adw.ExpanderRow(title=title)
-    expander.set_expanded(unread > 0)
+    expander = Adw.ExpanderRow(title="")
+    expander.set_expanded(len(unread_events) > 0)
 
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-
     header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
     select_all = Gtk.CheckButton.new_with_label("alles selecteren")
     mark_btn = Gtk.Button.new_with_label("Als gelezen markeren")
@@ -284,74 +310,74 @@ def build_events_expander(
     box.append(header)
 
     current_read = set(read_ids)
-    row_widgets: list[tuple[Gtk.CheckButton, Gtk.Label, str]] = []  # (check, label, event_id)
+    selected: set[str] = set()
+    rows: dict[str, Gtk.Box] = {}  # event_id → row
+    checks: dict[str, Gtk.CheckButton] = {}
 
-    def _set_title():
-        n = sum(1 for e in shown if e.id not in current_read)
+    def _set_title(n_unread: int):
         expander.set_title(
-            f"Laatste events — {n} ongelezen (van {len(events)})" if n else f"Laatste events ({len(events)}, alles gelezen)"
+            f"Laatste events — {n_unread} ongelezen (van {total_count})"
+            if n_unread
+            else f"Laatste events ({total_count}, alles gelezen)"
         )
 
     def emit():
         if on_change:
-            on_change(set(current_read))  # in-place: géén rebuild, scherm blijft staan
-        _set_title()
+            on_change(set(current_read))
+        _set_title(len(rows))
+        if not rows:
+            w = box.get_first_child()
+            has_ph = False
+            while w:
+                if isinstance(w, Gtk.Label) and "geen ongelezen" in (w.get_text() or ""):
+                    has_ph = True
+                w = w.get_next_sibling()
+            if not has_ph:
+                box.append(Gtk.Label.new("geen ongelezen events 🎉"))
 
-    def _apply_row(check, label, event_id):
-        is_read = event_id in current_read
-        check.set_active(is_read)
-        if is_read:
-            label.add_css_class("dim-label")
-        else:
-            label.remove_css_class("dim-label")
-
-    def on_toggle(btn, event_id, label):
+    def on_toggle(btn, event_id):
         if btn.get_active():
-            current_read.add(event_id)
+            selected.add(event_id)
         else:
-            current_read.discard(event_id)
-        _apply_row(btn, label, event_id)
-        emit()
-
-    def on_mark_all(*_):
-        current_read.update(e.id for e in shown)
-        for check, label, event_id in row_widgets:
-            _apply_row(check, label, event_id)
-        emit()
+            selected.discard(event_id)
 
     def on_select_all(btn, *_):
-        if btn.get_active():
-            current_read.update(e.id for e in shown)
-        else:
-            current_read.difference_update(e.id for e in shown)
-        for check, label, event_id in row_widgets:
-            _apply_row(check, label, event_id)
+        for event_id, check in checks.items():
+            check.set_active(btn.get_active())
+
+    def on_mark_all(*_):
+        targets = selected if selected else set(rows)  # niets geselecteerd → alles markeren
+        for event_id in targets:
+            current_read.add(event_id)
+            row = rows.pop(event_id, None)
+            if row is not None:
+                box.remove(row)
+        selected.clear()
+        select_all.set_active(False)
         emit()
 
     mark_btn.connect("clicked", on_mark_all)
     select_all.connect("toggled", on_select_all)
 
-    for event in shown:
+    for event in unread_events:
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        is_read = event.id in current_read
         check = Gtk.CheckButton()
-        check.set_active(is_read)
         label = Gtk.Label.new(fmt_event(event))
         label.set_xalign(0)
         label.set_hexpand(True)
         label.set_ellipsize(Pango.EllipsizeMode.END)
         css = EVENT_CSS.get(event.event)
-        if css and not is_read:
+        if css:
             label.add_css_class(css)
-        if is_read:
-            label.add_css_class("dim-label")
-        check.connect("toggled", on_toggle, event.id, label)
-        row_widgets.append((check, label, event.id))
+        check.connect("toggled", on_toggle, event.id)
         row.append(check)
         row.append(label)
+        rows[event.id] = row
+        checks[event.id] = check
         box.append(row)
 
-    if not shown:
-        box.append(Gtk.Label.new("nog geen events"))
+    _set_title(len(rows))
+    if not rows:
+        box.append(Gtk.Label.new("geen ongelezen events 🎉"))
     expander.add_row(box)
     return expander

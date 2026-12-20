@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .history import load_history, load_latest, load_previous
 from .lifespan import compute_lifespans
-from .readstate import load_read, mark_read
+from .readstate import inbox, load_read, mark_read
 from .updater import update_repo
 from .view import build_rows, dump_text, recent_events
 
@@ -78,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     gi.require_version("Adw", "1")
     from gi.repository import Adw, GLib, Gtk  # noqa: PLC0415
 
-    from .gtk_view import LifespanTable, ModelTable, build_events_expander  # noqa: PLC0415
+    from .gtk_view import HistoryView, LifespanTable, ModelTable, build_events_expander  # noqa: PLC0415
 
     class DashboardApp(Adw.Application):
         def __init__(self, state_dir: Path):
@@ -112,6 +112,8 @@ def main(argv: list[str] | None = None) -> int:
                 self.stack.add_titled(table, route, title)
             self.lifespan_table = LifespanTable()
             self.stack.add_titled(self.lifespan_table, "levensduur", "Levensduur")
+            self.history_view = HistoryView()
+            self.stack.add_titled(self.history_view, "geschiedenis", "Geschiedenis")
             switcher = Adw.ViewSwitcher.new()  # Adw.ViewStack hoort bij Adw.ViewSwitcher
             switcher.set_stack(self.stack)
             header.set_title_widget(switcher)
@@ -159,11 +161,14 @@ def main(argv: list[str] | None = None) -> int:
             # open/dicht-status van de expander behouden (anders klapt 'ie dicht bij elke refresh)
             was_expanded = self.events_expander.get_expanded()
             read_ids = load_read(self.state_dir / "read.json", {e.id for e in history})
-            unread = sum(1 for e in events if e.id not in read_ids)
+            unread = inbox(events, read_ids)  # inbox = alleen ongelezen
             self.content.remove(self.events_expander)
-            self.events_expander = build_events_expander(events, read_ids, self._on_events_change)
-            self.events_expander.set_expanded(was_expanded or unread > 0)
+            self.events_expander = build_events_expander(unread, total_count=len(events), read_ids=read_ids,
+                                                        on_change=self._on_events_change)
+            self.events_expander.set_expanded(was_expanded or len(unread) > 0)
             self.content.prepend(self.events_expander)
+            # geschiedenis-tab: álle events (gelezen dim, ongelezen gekleurd)
+            self.history_view.set_events(events, read_ids)
             errors = {k: v for k, v in snapshot.routes_error.items() if v}
             status = f"snapshot {snapshot.ts[:19]} — {len(snapshot.models)} modellen — routes: {snapshot.routes_ok}"
             if errors:

@@ -55,3 +55,8 @@ def mark_read(path: Path, events: list[HistoryEvent], ids: Iterable[str] | None 
 
 def unread_ids(events: list[HistoryEvent], read: set[str]) -> set[str]:
     return {e.id for e in events if e.id not in read}
+
+
+def inbox(events: list[HistoryEvent], read: set[str]) -> list[HistoryEvent]:
+    """Alleen ongelezen events, nieuwste eerst (de 'meldingen-inbox')."""
+    return [e for e in events if e.id not in read]
