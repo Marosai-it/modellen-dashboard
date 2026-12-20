@@ -53,9 +53,12 @@ for source in sorted((repo / "systemd").glob("modellen-dashboard-*")):
 PY
 
 chmod +x "$desktop_dst"
-# GNOME blokkeert .desktop-bestanden zonder trust-flag → klik doet niets
+# GNOME blokkeert .desktop-bestanden zonder trust-flag → klik doet niets.
+# Headless systemen mogen gio laten falen; de installatie zelf blijft dan bruikbaar.
 if command -v gio >/dev/null 2>&1; then
-  gio set "$desktop_dst" metadata::trusted true
+  if ! gio set "$desktop_dst" metadata::trusted true; then
+    echo "Warning: GNOME trust flag could not be set; trust $desktop_dst manually before launching." >&2
+  fi
 fi
 update-desktop-database "$HOME/.local/share/applications" 2>/dev/null || true
 

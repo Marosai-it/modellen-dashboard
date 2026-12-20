@@ -18,18 +18,26 @@ def _copy_checkout(repo: Path) -> None:
     shutil.copytree(ROOT / "bin", repo / "bin")
 
 
-def _run_install(repo: Path, home: Path, *, relative: bool = False) -> None:
+def _run_install(repo: Path, home: Path, *, relative: bool = False, gio_fails: bool = False) -> subprocess.CompletedProcess:
     home.mkdir()
     env = os.environ.copy()
     env["HOME"] = str(home)
-    subprocess.run(
+    if gio_fails:
+        fake_bin = home / "fake-bin"
+        fake_bin.mkdir()
+        fake_gio = fake_bin / "gio"
+        fake_gio.write_text("#!/bin/sh\necho 'simulated headless gio failure' >&2\nexit 1\n")
+        fake_gio.chmod(0o755)
+        env["PATH"] = str(fake_bin) + os.pathsep + env["PATH"]
+    result = subprocess.run(
         ["bash", str(repo / "install.sh"), repo.name if relative else str(repo)],
         cwd=repo.parent if relative else repo,
         env=env,
-        check=True,
         capture_output=True,
         text=True,
     )
+    assert result.returncode == 0, result.stdout + result.stderr
+    return result
 
 
 def _executable(path: Path, prefix: str) -> str:
@@ -58,6 +66,17 @@ def test_install_uses_actual_repo_path_for_desktop_and_systemd(tmp_path: Path):
     home = tmp_path / "home"
     _run_install(repo, home)
     _assert_installed(repo, home)
+
+
+def test_install_warns_but_succeeds_when_gio_trust_fails(tmp_path: Path):
+    repo = tmp_path / "custom-checkout"
+    _copy_checkout(repo)
+    home = tmp_path / "home"
+    result = _run_install(repo, home, gio_fails=True)
+    _assert_installed(repo, home)
+    assert "simulated headless gio failure" in result.stderr
+    assert "warning" in result.stderr.lower()
+    assert "manually" in result.stderr.lower()
 
 
 def test_install_canonicalizes_relative_path_and_escapes_exec(tmp_path: Path):

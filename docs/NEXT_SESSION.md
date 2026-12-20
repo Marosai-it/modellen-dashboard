@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.17 CI-installfix** — ✅ 2026-12-20: een falende GNOME `gio set` geeft nu een waarschuwing om de launcher handmatig te trusten in plaats van de installatie af te breken; gegenereerde bestanden blijven gevalideerd; fake-gio regressietest en 97 tests groen. Python 3.12 was lokaal niet beschikbaar; de CI-runner moet die exacte versie nog bevestigen.
+
 - [x] **WO-6.16 Review-afsluiting** — ✅ 2026-12-20: 96 tests, secret-scan, bash-syntax, headless/GTK-smoke, native install-validatie en transient execution groen; laatste gerichte collector- en UI-reviews melden geen blokkades; slotblok en lokaal sessielog bijgewerkt.
 
 - [x] **WO-6.15 Dubbele event-sort fix** — ✅ 2026-12-20: de UI gebruikt `filter_unread()` op de al door `event_slices()` gesorteerde lijst, waardoor mixed ISO/legacy events niet tweemaal worden omgedraaid; directe `inbox()`-aanroepers behouden chronologische sortering; exacte UI-pipeline-regressietest groen; 96 tests totaal.
@@ -56,8 +58,8 @@ Last updated: 2026-12-20
 ## Slotblok (einde sessie)
 
 - Datum: 2026-12-20 (einde sessie ~15:45)
-- Waar gebleven: main bevat WO-6.1 t/m WO-6.16. Alle 18 oorspronkelijke reviewbevindingen en de vervolgbevindingen uit twee onafhankelijke reviews zijn aangepakt; de laatste gerichte reviews melden geen blokkades.
-- Verificatie: 96 tests groen; secret-scan schoon; bash-syntax, headless dump en GTK/status-smoke groen. Native desktop/systemd-validatie en een transient execution-test met een literal-dollarpad zijn ook groen.
+- Waar gebleven: main bevat WO-6.1 t/m WO-6.17. Alle 18 oorspronkelijke reviewbevindingen en de vervolgbevindingen uit twee onafhankelijke reviews zijn aangepakt; de laatste gerichte reviews melden geen blokkades.
+- Verificatie: 97 tests groen; secret-scan schoon; bash-syntax, headless dump en GTK/status-smoke groen. Native desktop/systemd-validatie en een transient execution-test met een literal-dollarpad zijn ook groen. De CI-installfix vangt een headless `gio`-fout af met een handmatige-trustwaarschuwing.
 - De identiteitsrebase is voltooid. De tree was identiek aan pre-rebase `a966d0d` en alle commits gebruiken nu de geconfigureerde Git-identiteit. De backup blijft lokaal bewaard.
 - Niet gepusht. Live Mistral/OIDC en de live pricing-pagina zijn niet opnieuw getest; er zijn geen netwerkcalls of credentials gebruikt.
 - Bekend/volgende: een visuele desktopcheck blijft aanbevolen (widget-smoke is geen volledige visuele review). De titel van 'Laatste events' toont nog "(van 50)" (BACKLOG P4).
