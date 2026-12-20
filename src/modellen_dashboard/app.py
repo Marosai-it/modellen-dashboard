@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from .history import load_history, load_latest, load_previous
+from .updater import update_repo
 from .view import build_rows, dump_text, recent_events
 
 DEFAULT_STATE_DIR = Path.home() / ".local" / "state" / "modellen-dashboard"
@@ -83,8 +84,13 @@ def main(argv: list[str] | None = None) -> int:
 
             header = Adw.HeaderBar()
             refresh_btn = Gtk.Button.new_with_label("Verversen")
+            refresh_btn.set_tooltip_text("Nieuwe data ophalen (collector) + scherm herladen")
             refresh_btn.connect("clicked", lambda *_: self.refresh())
             header.pack_start(refresh_btn)
+            update_btn = Gtk.Button.new_with_label("Update")
+            update_btn.set_tooltip_text("Code updaten (git pull als er een remote is) + data verversen + herladen")
+            update_btn.connect("clicked", lambda *_: self.update())
+            header.pack_start(update_btn)
             self.status_label = Gtk.Label.new("")
             self.status_label.add_css_class("dim-label")
             header.pack_end(self.status_label)
@@ -93,10 +99,10 @@ def main(argv: list[str] | None = None) -> int:
             self.stack = Adw.ViewStack.new()
             self.tables = {}
             for route, title in ROUTE_VIEWS:
-                table = ModelTable.new()
+                table = ModelTable()  # Box-subclass: constructor gebruiken, niet .new()
                 self.tables[route] = table
                 self.stack.add_titled(table, route, title)
-            switcher = Gtk.StackSwitcher.new()
+            switcher = Adw.ViewSwitcher.new()  # Adw.ViewStack hoort bij Adw.ViewSwitcher
             switcher.set_stack(self.stack)
             header.set_title_widget(switcher)
 
@@ -140,6 +146,12 @@ def main(argv: list[str] | None = None) -> int:
         def refresh(self):
             run_collector(self.state_dir)
             GLib.timeout_add_seconds(8, lambda: (self.reload(), False)[1])
+
+        def update(self):
+            msg = update_repo(REPO_ROOT)
+            run_collector(self.state_dir)
+            GLib.timeout_add_seconds(8, lambda: (self.reload(), False)[1])
+            self.status_label.set_text(f"update: {msg}")
 
         def _auto_refresh(self):
             run_collector(self.state_dir)

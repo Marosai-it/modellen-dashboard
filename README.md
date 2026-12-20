@@ -31,11 +31,29 @@ systemctl --user enable --now modellen-dashboard-prices.timer      # dagelijks: 
 
 Pas `%h/projects/modellen-dashboard` in de units aan als je de repo verplaatst.
 
-## Desktop-launcher
+## Desktop-launcher (eenmalig, de goede manier)
 
 ```bash
-cp modellen-dashboard.desktop ~/.local/share/applications/
+./install.sh
 ```
+
+`install.sh` kopieert de `.desktop` naar `~/.local/share/applications/`, zet de
+**trust-flag** (`gio set … metadata::trusted true` — zonder die flag blokkeert GNOME
+de klik en lijkt het alsof de app "niet meer opent") en draait `update-desktop-database`.
+
+Daarna **nooit meer handmatig kopiëren**: de `Exec=` in de .desktop wijst naar het
+stabiele launcher-pad in de repo, dus code-wijzigingen werken vanzelf.
+
+- Pin de app **één keer** in je dock (app-menu → rechtermuisknop → Pin/Vastzetten).
+- Wil je toch de .desktop verversen? Dan `./install.sh` opnieuw — en daarna de pin
+  heel even los- en weer vastzetten als het dock-icon "plakt".
+
+## Updates
+
+De app draait live vanuit de repo: **code-wijzigingen hoef je niet te installeren**,
+alleen de app herstarten. In de app zit daarom een **Update**-knop: die doet
+`git pull --ff-only` (als er een remote is), draait de collector opnieuw en herlaadt
+het scherm. Data verversen zonder update: **Verversen**-knop (of auto elke 5 min).
 
 ## Tests
 

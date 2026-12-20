@@ -13,7 +13,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, GObject, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, Gio, GObject, Gtk, Pango  # noqa: E402
 
 from .model import HistoryEvent  # noqa: E402
 from .view import Row  # noqa: E402
@@ -49,7 +49,7 @@ def _cmp(a, b) -> int:
 
 
 def _sorter(attr: str, numeric: bool = False) -> Gtk.CustomSorter:
-    def compare(x: RowObject, y: RowObject) -> int:
+    def compare(x: RowObject, y: RowObject, _user_data=None) -> int:
         a, b = getattr(x.row, attr), getattr(y.row, attr)
         if not numeric:
             a, b = str(a or "").lower(), str(b or "").lower()
@@ -79,20 +79,27 @@ class ModelTable(Gtk.Box):
         self.search = Gtk.SearchEntry()
         self.search.set_placeholder_text("filter op modelnaam…")
         self.search.set_hexpand(True)
-        self.search.connect("search-changed", lambda *_: self.filter.changed())
+        self.search.connect("search-changed", lambda *_: self.filter.changed(Gtk.FilterChange.DIFFERENT))
         self.cap_box = Gtk.DropDown.new(Gtk.StringList.new(CAP_OPTIONS), None)
         self.cap_box.set_selected(0)
-        self.cap_box.connect("notify::selected", lambda *_: self.filter.changed())
+        self.cap_box.connect("notify::selected", lambda *_: self.filter.changed(Gtk.FilterChange.DIFFERENT))
         toolbar.append(self.search)
         toolbar.append(self.cap_box)
         self.append(toolbar)
 
-        self.store = Gtk.ListStore.new(RowObject)
-        self.filter = Gtk.CustomFilter.new(self._predicate)
-        self.filter_model = Gtk.FilterListModel.new(self.store, self.filter)
-        self.sort_model = Gtk.SortListModel.new(self.filter_model, None)
+        # Gio.ListStore (NIET Gtk.ListStore — de Gtk-override faalt PyGObject's Gio.ListModel-check)
+        self.store = Gio.ListStore.new(RowObject)
+        self.filter = Gtk.CustomFilter.new(lambda item, _ud=None: self._predicate(item))
+        self.filter_model = Gtk.FilterListModel()
+        self.filter_model.set_model(self.store)
+        self.filter_model.set_filter(self.filter)
+        self.sort_model = Gtk.SortListModel()
+        self.sort_model.set_model(self.filter_model)
 
-        self.column_view = Gtk.ColumnView.new(Gtk.SingleSelection.new(self.sort_model))
+        selection = Gtk.SingleSelection()
+        selection.set_model(self.sort_model)
+        self.column_view = Gtk.ColumnView()
+        self.column_view.set_model(selection)
         for title, attr, numeric in self.COLUMNS:
             factory = Gtk.SignalListItemFactory()
             factory.connect("setup", self._setup_cell)
@@ -156,7 +163,7 @@ class ModelTable(Gtk.Box):
 
 def build_events_expander(events: list[HistoryEvent], limit: int = 30) -> Adw.ExpanderRow:
     """Uitklapbaar 'Laatste events'-blok; nieuw groen, verdwenen rood, warnings oranje."""
-    expander = Adw.ExpanderRow.new(f"Laatste events ({len(events)})")
+    expander = Adw.ExpanderRow(title=f"Laatste events ({len(events)})")
     listbox = Gtk.ListBox.new()
     listbox.set_selection_mode(Gtk.SelectionMode.NONE)
     for event in events[:limit]:

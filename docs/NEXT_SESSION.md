@@ -11,6 +11,7 @@ Last updated: 2026-12-20
   - DoD: `build_rows(..., route=...)` tests groen ✅; `--dump --route api` werkt ✅; GUI visueel ⬜ op desktop.
 - [x] **WO-2.6 Events als uitklapbaar venster + kleuren** — ✅ 2026-12-20: Adw.ExpanderRow met eventlijst; nieuw=groen (`success`), verdwenen=rood (`error`), route_down/price_changed=`warning`; removed-rijen uit vorige snapshot in tabellen.
   - DoD: `load_previous()` + removed-rows tests groen ✅; 20 tests totaal groen ✅.
+- [x] **WO-2.7 Desktop-launcher fix + Update-knop** — ✅ 2026-12-20: `install.sh` (cp + gio trust + update-desktop-database); Update-knop in header (`updater.update_repo` = git pull --ff-only als remote, anders melding) + collector + reload. PyGObject-bugs fixed (Box-subclass via constructor, Gio.ListStore ipv Gtk.ListStore, FilterChange.DIFFERENT, Adw.ViewSwitcher). 23 tests groen; `gio launch` opent de app.
 - [~] **WO-3.1–3.3 Periodiek** — unit-files + .desktop klaar in `systemd/`; ⬜ enablen op de desktop (`systemctl --user enable --now ...`).
 
 ## Slotblok (einde sessie)
