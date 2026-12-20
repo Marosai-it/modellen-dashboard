@@ -8,7 +8,6 @@ Open ideeën, nog niet gepland. Prioriteit P0 (risico/nu) → P4 (nice-to-have).
 
 - **Budget-tile**: output van `~/.local/bin/mistral-budget -j` tonen in de header (API-pot vs VIBE-pot, rest, reset). Bron: bestaand script, read-only.
 - **Speedcheck-koppeling**: knop "speedcheck" die `speedcheck4` draait voor het geselecteerde model en de latency in de tabel zet (cache in state-dir).
-- **Model-detailweergave**: modelnaam of expliciete Details-knop opent een popover/dialog met gewhiteliste lokale metadata, routes, capabilities, prijzen, lifespan en events. Lokaal ontwerp: `docs/sessions/plans/plan-dashboard-ideas.md` (gitignored); geen raw dictionaries of credential-fragmenten.
 
 ## P3 — latere features
 
@@ -30,6 +29,7 @@ Open ideeën, nog niet gepland. Prioriteit P0 (risico/nu) → P4 (nice-to-have).
 
 ## Gedeeltelijk geïmplementeerd
 
+- **Model-detailweergave (implementatie klaar, visuele review volgt)**: Details-knop opent een dialoog met initialenavatar, gewhiteliste metadata, routes, capabilities, prijzen, lifespan, een prijs-stapgrafiek en een model-tijdlijn. Lokaal ontwerp: `docs/sessions/plans/plan-model-detail.md` (gitignored); 180 tests groen. Geen raw dictionaries of credential-fragmenten.
 - **Route-propagatie (P3)**: per-route `first_seen` en de kolommen 'Eerst op api'/'Eerst op oidc' bestaan al. Een expliciete delta-view die toont welke route een nieuwe alias als eerste kreeg, is nog open.
 
 ## Bestaand gedrag — geen actie nodig, tenzij een override gewenst is

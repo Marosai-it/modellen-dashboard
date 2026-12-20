@@ -8,7 +8,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gtk, Pango  # noqa: E402
+from gi.repository import Adw, Gdk, Gtk, Pango  # noqa: E402
 
 from .history import parse_ts  # noqa: E402
 from .view import (  # noqa: E402
@@ -18,6 +18,8 @@ from .view import (  # noqa: E402
     TimelineEvent,
     _fmt_price,
     _format_timestamp,
+    _point_kind_label,
+    format_price_series_summary,
 )
 
 
@@ -53,7 +55,7 @@ class PriceChart(Gtk.DrawingArea):
         self.series: PriceSeries | None = None
         self.add_css_class("price-chart")
         self.set_focusable(True)
-        self.set_size_request(640, 240)
+        self.set_size_request(320, 240)
         self.set_hexpand(True)
         self.set_draw_func(self._draw)
         self._update_accessible()
@@ -75,20 +77,10 @@ class PriceChart(Gtk.DrawingArea):
         status = {
             "ok": "Volledige reeks.",
             "partial": "Deels beschikbare historie.",
-            "no_changes": "Geen prijswijzigingen in de bewaarde historie.",
-            "no_data": "Geen prijsdata.",
-        }.get(series.status, series.status)
-        current = (
-            _fmt_price(series.current_value, series.currency)
-            if series.current_value is not None else "Niet bekend"
-        )
-        delta = (
-            f"{series.absolute_delta:+g} {series.currency}/Mtok"
-            if series.absolute_delta is not None else "niet bekend"
-        )
-        percent = f"{series.percent_delta:+.1f}%" if series.percent_delta is not None else "niet beschikbaar"
+        }.get(series.status, "")
         gaps = " Gaps in de reeks." if series.has_gaps else ""
-        return f"{series.metric} in {series.currency}: {current}; delta {delta} ({percent}). {status}{gaps}"
+        summary = format_price_series_summary(series, series.metric)
+        return f"{summary} {status}{gaps}".strip()
 
     def _text(self, cr, text: str, x: float, y: float, color, size: float = 10) -> None:
         cr.select_font_face("Sans", 0, 0)
@@ -199,6 +191,7 @@ class ModelDetailDialog(_DIALOG_BASE):
         self.detail = detail
         self.on_close = on_close
         self._events_expanded = False
+        self._points_expanded = False
         self._theme_handler = 0
         self.set_title(detail.name)
         if _HAS_ADW_DIALOG:
@@ -226,10 +219,14 @@ class ModelDetailDialog(_DIALOG_BASE):
         self.style_manager = Adw.StyleManager.get_default()
         self._theme_handler = self.style_manager.connect("notify::dark", self._sync_theme)
         self._sync_theme()
+        self.key_controller = None
         if _HAS_ADW_DIALOG:
             self.connect("closed", self._notify_closed)
         else:
-            self.connect("destroy", self._notify_closed)
+            self.connect("close-request", self._notify_closed)
+            self.key_controller = Gtk.EventControllerKey.new()
+            self.key_controller.connect("key-pressed", self._on_key_pressed)
+            self.add_controller(self.key_controller)
 
     def present(self, parent=None) -> None:
         if _HAS_ADW_DIALOG:
@@ -240,13 +237,23 @@ class ModelDetailDialog(_DIALOG_BASE):
             super().present()
 
     def _notify_closed(self, *_args) -> None:
+        self._disconnect_theme()
         if self.on_close is not None:
             self.on_close(self)
 
-    def do_dispose(self) -> None:
+    def _disconnect_theme(self) -> None:
         if self._theme_handler:
             self.style_manager.disconnect(self._theme_handler)
             self._theme_handler = 0
+
+    def _on_key_pressed(self, _controller, keyval, _keycode, _state) -> bool:
+        if keyval == Gdk.KEY_Escape:
+            self.close()
+            return True
+        return False
+
+    def do_dispose(self) -> None:
+        self._disconnect_theme()
 
     def _sync_theme(self, *_args) -> None:
         if self.style_manager.get_dark():
@@ -328,6 +335,10 @@ class ModelDetailDialog(_DIALOG_BASE):
     def _build_routes(self) -> Gtk.Box:
         section = self._section("Routes en actualiteit")
         section.append(self._text_label("Aanwezig in deze momentopname", "detail-subtitle"))
+        if self.detail.summary is not None:
+            section.append(self._text_label(self.detail.summary.headline, "detail-subtitle"))
+            if self.detail.summary.detail:
+                section.append(self._text_label(self.detail.summary.detail, "detail-subtitle"))
         flow = Gtk.FlowBox()
         flow.set_selection_mode(Gtk.SelectionMode.NONE)
         flow.set_homogeneous(False)
@@ -426,6 +437,14 @@ class ModelDetailDialog(_DIALOG_BASE):
         section.append(self.chart_empty)
         self.chart_warnings = self._text_label("", "detail-subtitle")
         section.append(self.chart_warnings)
+        self.points_button = Gtk.Button.new_with_label("Toon prijspunten")
+        self.points_button.add_css_class("secondary-action")
+        self.points_button.set_halign(Gtk.Align.START)
+        self.points_button.connect("clicked", self._toggle_price_points)
+        section.append(self.points_button)
+        self.points_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.points_box.set_visible(False)
+        section.append(self.points_box)
         self._on_metric_changed()
         return section
 
@@ -466,27 +485,39 @@ class ModelDetailDialog(_DIALOG_BASE):
         self.chart_empty.set_visible(empty)
         if empty:
             self.chart_empty.set_text("Geen prijsdata voor deze metric en valuta in de bewaarde historie.")
+        self._points_expanded = False
+        self._populate_price_points(series)
+
+    def _toggle_price_points(self, *_args) -> None:
+        self._points_expanded = not self._points_expanded
+        self._populate_price_points(self.price_chart.series)
+
+    def _populate_price_points(self, series: PriceSeries | None) -> None:
+        child = self.points_box.get_first_child()
+        while child is not None:
+            next_child = child.get_next_sibling()
+            self.points_box.remove(child)
+            child = next_child
+        has_points = series is not None and bool(series.points)
+        self.points_button.set_visible(has_points)
+        self.points_box.set_visible(self._points_expanded and has_points)
+        self.points_button.set_label("Verberg prijspunten" if self._points_expanded else "Toon prijspunten")
+        if not has_points or not self._points_expanded:
+            return
+        for point in series.points:
+            text = (
+                f"{_format_timestamp(point.ts, full=True)} · "
+                f"{_point_kind_label(point.kind)} · {_fmt_price(point.value, series.currency)}"
+            )
+            if point.gap_before:
+                text += " · gap"
+            self.points_box.append(self._text_label(text, "detail-subtitle"))
 
     def _series_summary(self, history: PriceHistory, series: PriceSeries | None) -> str:
-        metric = history.metric.replace("_", " ").capitalize()
-        if series is None or not series.points:
+        if series is None:
+            metric = history.metric.replace("_", " ").capitalize()
             return f"{metric}: geen prijsdata in de bewaarde historie."
-        current = (
-            _fmt_price(series.current_value, series.currency)
-            if series.current_value is not None else "Niet bekend"
-        )
-        delta = (
-            f"{series.absolute_delta:+g} {series.currency}/Mtok"
-            if series.absolute_delta is not None else "niet bekend"
-        )
-        percent = f"{series.percent_delta:+.1f}%" if series.percent_delta is not None else "niet beschikbaar"
-        if series.status == "no_changes":
-            status = "Geen prijswijzigingen in de bewaarde historie."
-        else:
-            status = f"Periode: {_format_timestamp(series.start_ts)} – {_format_timestamp(series.end_ts)}."
-        if series.baseline_estimated:
-            status += " Delta vanaf eerste geldige wijziging."
-        return f"{metric}: {current} · Delta {delta} ({percent}) · {status}"
+        return format_price_series_summary(series, history.metric)
 
     def _build_events(self) -> Gtk.Box:
         section = self._section("Tijdlijn voor dit model")
@@ -507,6 +538,8 @@ class ModelDetailDialog(_DIALOG_BASE):
             self.events_box.remove(child)
             child = next_child
         events = self.detail.timeline
+        accessible = " ".join(self.detail.events) or "Geen events voor dit model in de bewaarde historie."
+        self.events_box.update_property([Gtk.AccessibleProperty.LABEL], [accessible])
         if not events:
             self.events_box.append(self._text_label(
                 "Geen events voor dit model in de bewaarde historie.",

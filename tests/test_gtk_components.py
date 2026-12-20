@@ -299,7 +299,15 @@ def test_app_integrates_no_data_healthy_routes_actions_events_and_theme(tmp_path
         assert dashboard.detail_dialog is not None
         assert dashboard.detail_dialog.detail.model_id == "m"
         assert dashboard.detail_dialog.detail.timeline
-        dashboard.detail_dialog.close()
+        first_dialog = dashboard.detail_dialog
+        dashboard._open_model_detail(Row(model="m", label="Model", routes="api", is_new=False))
+        second_dialog = dashboard.detail_dialog
+        assert second_dialog is not None and second_dialog is not first_dialog
+        first_dialog.close()
+        GLib.usleep(250000)
+        _drain_events()
+        assert dashboard.detail_dialog is second_dialog
+        second_dialog.close()
         GLib.usleep(250000)
         _drain_events()
         assert dashboard.detail_dialog is None

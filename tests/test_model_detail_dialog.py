@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -42,6 +44,15 @@ def _labels(widget) -> list[str]:
     child = widget.get_first_child()
     while child is not None:
         result.extend(_labels(child))
+        child = child.get_next_sibling()
+    return result
+
+
+def _wrap_states(widget) -> list[tuple[str, bool]]:
+    result = [(widget.get_text() or "", widget.get_wrap())] if isinstance(widget, Gtk.Label) else []
+    child = widget.get_first_child()
+    while child is not None:
+        result.extend(_wrap_states(child))
         child = child.get_next_sibling()
     return result
 
@@ -151,6 +162,8 @@ def test_detail_dialog_shows_identity_routes_prices_and_timeline():
         assert any("Flagship model" in text for text in texts)
         assert any("$0.7/Mtok" in text for text in texts)
         assert any("Prijs gedaald" in text for text in texts)
+        assert any("Bijgewerkt:" in text for text in texts)
+        assert Gtk.test_accessible_has_property(dialog.events_box, Gtk.AccessibleProperty.LABEL)
         assert not any("credential-fragment" in text or "catalog_sources" in text for text in texts)
     finally:
         dialog.close()
@@ -285,6 +298,144 @@ def test_dialog_price_chart_empty_and_warning_states():
     try:
         assert dialog.chart_warnings.get_visible()
         assert "Basis" in dialog.chart_warnings.get_text()
+    finally:
+        dialog.close()
+        GLib.usleep(250000)
+        _drain()
+
+
+def test_gtk_window_fallback_closes_with_escape_and_disconnects_theme():
+    script = r'''
+import gi
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw as RealAdw, Gdk, GLib, Gtk
+import gi.repository
+
+class AdwWithoutDialog:
+    StyleManager = RealAdw.StyleManager
+
+gi.repository.Adw = AdwWithoutDialog()
+from modellen_dashboard.detail_view import ModelDetailDialog
+from modellen_dashboard.model import ModelInfo, Snapshot
+from modellen_dashboard.view import build_model_detail
+
+info = ModelInfo(id="m", routes=["api"])
+snapshot = Snapshot(
+    ts="2026-12-20T10:00:00+00:00",
+    models={"m": info},
+    routes_ok={"api": True},
+    routes_checked=["api"],
+    routes_with_prior_data=[],
+)
+detail = build_model_detail(info, None, [], snapshot)
+dialog = ModelDetailDialog(detail)
+handler = dialog._theme_handler
+dialog.present()
+context = GLib.MainContext.default()
+while context.pending():
+    context.iteration(False)
+assert dialog.get_mapped()
+assert dialog.key_controller is not None
+assert handler > 0
+dialog.key_controller.emit("key-pressed", Gdk.KEY_Escape, 0, 0)
+while context.pending():
+    context.iteration(False)
+assert not dialog.get_mapped()
+assert dialog._theme_handler == 0
+print("fallback-ok")
+'''
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(Path(__file__).parents[1] / "src")
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "fallback-ok" in result.stdout
+
+
+def test_dialog_price_points_can_be_shown_with_keyboard():
+    dialog = ModelDetailDialog(_detail(_info()))
+    dialog.present()
+    _drain()
+    try:
+        button = dialog.points_button
+        assert button.get_visible() and button.get_focusable()
+        assert not dialog.points_box.get_visible()
+        button.emit("clicked")
+        _drain()
+        assert dialog.points_box.get_visible()
+        assert _children(dialog.points_box) == len(dialog.price_chart.series.points)
+        assert any(
+            "basis" in text or "wijziging" in text or "actueel" in text
+            for text in _labels(dialog.points_box)
+        )
+        button.emit("clicked")
+        _drain()
+        assert not dialog.points_box.get_visible()
+    finally:
+        dialog.close()
+        GLib.usleep(250000)
+        _drain()
+
+
+def test_dialog_does_not_headline_stale_price_as_current():
+    info = _chart_info()
+    info.price = None
+    events = [
+        _price_event(TS, "input", 1.0, 0.9, old_currency="EUR"),
+        _price_event(T2, "input", 0.9, 0.7, old_currency="EUR"),
+    ]
+    detail = build_model_detail(info, None, events, _snapshot(info, T2))
+    dialog = ModelDetailDialog(detail)
+    dialog.present()
+    _drain()
+    try:
+        summary = dialog.chart_summary.get_text()
+        assert "Niet bekend" in summary
+        assert "$0.7/Mtok" not in summary
+        assert "niet beschikbaar" in summary
+    finally:
+        dialog.close()
+        GLib.usleep(250000)
+        _drain()
+
+
+def test_dialog_marks_carried_route_status():
+    info = _info()
+    snapshot = _snapshot(info)
+    snapshot.routes_checked = ["api"]
+    snapshot.routes_with_prior_data = ["catalog"]
+    snapshot.routes_ok = {"catalog": True, "api": False, "oidc": True}
+    snapshot.routes_error = {"catalog": "", "api": "down", "oidc": ""}
+    dialog = ModelDetailDialog(build_model_detail(info, None, [], snapshot))
+    dialog.present()
+    _drain()
+    try:
+        catalog = next(chip for chip in dialog.route_chips if chip.get_text().startswith("Catalogus"))
+        assert "status-carried_success" in catalog.get_css_classes()
+        assert "niet afzonderlijk" in catalog.get_tooltip_text()
+        api = next(chip for chip in dialog.route_chips if chip.get_text().startswith("API"))
+        assert "status-error" in api.get_css_classes()
+    finally:
+        dialog.close()
+        GLib.usleep(250000)
+        _drain()
+
+
+def test_dialog_wraps_long_descriptions():
+    info = _info()
+    info.catalog["description"] = "Lange beschrijving " * 40
+    dialog = ModelDetailDialog(build_model_detail(info, None, [], _snapshot(info)))
+    dialog.present()
+    _drain()
+    try:
+        assert any(len(text) > 500 and wrap for text, wrap in _wrap_states(dialog))
     finally:
         dialog.close()
         GLib.usleep(250000)

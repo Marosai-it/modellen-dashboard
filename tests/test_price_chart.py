@@ -49,7 +49,7 @@ def _series(points, *, status="ok", gap_after=False) -> PriceSeries:
     baseline = points[0].value if points else None
     current = points[-1].value if points else None
     delta = current - baseline if baseline is not None and current is not None else None
-    return PriceSeries(
+    series = PriceSeries(
         metric="input",
         currency="USD",
         points=points,
@@ -64,6 +64,8 @@ def _series(points, *, status="ok", gap_after=False) -> PriceSeries:
         baseline_estimated=False,
         gap_after=gap_after,
     )
+    series.has_observation = True
+    return series
 
 
 def _point(ts: str, value: float, kind="change", gap=False) -> PricePoint:
@@ -90,7 +92,7 @@ def test_chart_draws_step_segments_markers_and_accessible_summary():
     assert "show_text" in names
     assert Gtk.test_accessible_has_property(chart, Gtk.AccessibleProperty.LABEL)
     tooltip = chart.get_tooltip_text()
-    assert "input" in tooltip and "USD" in tooltip and "30" in tooltip
+    assert "Input" in tooltip and "USD" in tooltip and "30" in tooltip
 
 
 def test_chart_breaks_the_line_at_gaps_and_marks_unknown_tail():
@@ -182,3 +184,55 @@ def test_chart_draws_with_real_gtk_on_broadway(monkeypatch):
     finally:
         window.destroy()
         _drain()
+
+
+def test_chart_shrinks_to_a_narrow_window():
+    chart = PriceChart()
+    chart.set_series(_series([_point(T1, 0.5, "current")], status="no_changes"))
+    window = Gtk.Window()
+    window.set_default_size(360, 480)
+    window.set_child(chart)
+    window.present()
+    _drain()
+    try:
+        assert 0 < chart.get_width() <= 360
+        assert chart.get_height() > 0
+    finally:
+        window.destroy()
+        _drain()
+
+
+def test_chart_does_not_present_stale_value_as_current():
+    series = _series([
+        _point(T1, 1.0, "baseline"),
+        _point(T2, 0.85),
+        _point(T3, 0.7, "current"),
+    ])
+    series.has_observation = False
+    series.is_current = False
+    chart = PriceChart()
+    chart.set_series(series)
+
+    tooltip = chart.get_tooltip_text()
+
+    assert "Niet bekend" in tooltip
+    assert "$0.7/Mtok" not in tooltip
+    assert "niet beschikbaar" in tooltip
+
+
+def test_chart_labels_last_known_price_when_model_is_removed():
+    series = _series([
+        _point(T1, 1.0, "baseline"),
+        _point(T2, 0.85),
+        _point(T3, 0.7, "current"),
+    ])
+    series.has_observation = True
+    series.is_current = False
+    chart = PriceChart()
+    chart.set_series(series)
+
+    tooltip = chart.get_tooltip_text()
+
+    assert "Laatst bekend" in tooltip
+    assert "$0.7/Mtok" in tooltip
+    assert "Historische delta" in tooltip

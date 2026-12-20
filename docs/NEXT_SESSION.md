@@ -4,7 +4,7 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
-- [ ] **WO-6.28 Model-detailweergave** — plan eerst welke gegevens we tonen, de indeling en de visuele stijl, inclusief lokale avatars en nicknames waar die beschikbaar zijn. Daarna een pure detail-builder en GTK-dialoog met expliciete Details-knop, whitelist, toegankelijkheid en Broadway-tests. Geen collector-/schema-wijzigingen, netwerkcalls of raw dictionaries.
+- [ ] **WO-6.28 Model-detailweergave** — implementatie en reviewfixes klaar in lokale commits: pure builders, ModelCell, responsieve dialoog met initialenavatar, app-integratie, prijs-stapgrafiek en model-tijdlijn. Onafhankelijke reviewbevindingen over fallback-sluiten, theme-handlers, historische prijslabels, smalle vensters en tekstalternatieven zijn verwerkt, inclusief `close-request`, Escape, `has_observation`, een toetsenbordbare puntenlijst en `--dump-model`. 180 tests groen en secret-scan schoon. Wacht nog op jouw visuele desktopacceptatie vóór push. Geen collector-/schema-wijzigingen, netwerkcalls of raw dictionaries.
 
 - [x] **WO-6.27 Update zonder upstream** — ✅ 2026-12-20: de Update-knop faalde met `git pull mislukt (exit 1)` omdat `main` geen upstream had geconfigureerd, terwijl HEAD en origin/main gelijk waren. `update_repo()` kiest nu expliciet `origin` (of de eerste remote) en de huidige branch in plaats van een kale `git pull --ff-only`. Een integratietest zonder upstream faalde vóór de fix en slaagt nu; hostile-output-redaction en detached-HEAD-foutafhandeling zijn ook getest. Volledige suite: 138 tests groen, secret-scan schoon.
 
