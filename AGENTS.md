@@ -10,6 +10,7 @@ Deze repo staat publiek op `github.com/Marosai-it/modellen-dashboard`. Elke agen
 - **Nooit** private namen, private mappen/paden (`/home/<user>/...`), interne IPs/hosts, keys/tokens of persoonlijke notities committen.
 - **Nooit** runtime-state committen: state zit in `~/.local/state/` (buiten de repo); `docs/sessions/` (persoonlijke sessielogs) is gitignored en blijft lokaal.
 - Vóór elke commit: `python3 scripts/check_secrets.py .` moet "schoon" zijn (draait ook in CI).
+- `.vibe/` is **expres publiek**: alleen generieke tooling (hooks/guard/agent-templates), nooit persoonlijke agents of notities — die horen in `~/.vibe/`, nooit in deze repo.
 - Twijfel? NIET committen — vraag de mens. Zie docs/PUBLIC_REPO.md en docs/NORMS.md (regel 9).
 
 ## Wat is dit project?
