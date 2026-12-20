@@ -54,6 +54,22 @@ def test_update_repo_fast_forwards_to_origin_head(tmp_path: Path):
     assert _head(clone) == _head(origin)
 
 
+def test_update_repo_fast_forwards_without_upstream(tmp_path: Path):
+    origin = tmp_path / "origin"
+    _make_repo(origin)
+    clone = tmp_path / "clone"
+    _clone(origin, clone)
+    branch = _git(clone, "branch", "--show-current")
+    _git(clone, "config", "--unset", f"branch.{branch}.remote")
+    _git(clone, "config", "--unset", f"branch.{branch}.merge")
+    _commit(origin, "remote update")
+
+    msg = update_repo(clone)
+
+    assert "git pull geslaagd" in msg
+    assert _head(clone) == _head(origin)
+
+
 def test_update_repo_redacts_hostile_git_output(tmp_path: Path, monkeypatch):
     repo = tmp_path / "repo"
     (repo / ".git").mkdir(parents=True)
@@ -62,6 +78,10 @@ def test_update_repo_redacts_hostile_git_output(tmp_path: Path, monkeypatch):
         def fake_git(_repo, *args, _rc=returncode):
             if args == ("remote",):
                 return subprocess.CompletedProcess(args, 0, stdout="origin\n", stderr="")
+            if args == ("branch", "--show-current"):
+                return subprocess.CompletedProcess(args, 0, stdout="main\n", stderr="")
+            if args[:2] == ("pull", "--ff-only"):
+                assert args[2:] == ("origin", "main")
             return subprocess.CompletedProcess(args, _rc, stdout=hostile, stderr=hostile)
 
         monkeypatch.setattr(updater, "_git", fake_git)
@@ -71,6 +91,21 @@ def test_update_repo_redacts_hostile_git_output(tmp_path: Path, monkeypatch):
             assert msg == "git pull geslaagd"
         else:
             assert "exit 1" in msg
+
+
+def test_update_repo_detached_head_returns_safe_error(tmp_path: Path, monkeypatch):
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+
+    def fake_git(_repo, *args):
+        if args == ("remote",):
+            return subprocess.CompletedProcess(args, 0, stdout="origin\n", stderr="")
+        if args == ("branch", "--show-current"):
+            return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+        raise AssertionError("pull mag niet starten zonder branch")
+
+    monkeypatch.setattr(updater, "_git", fake_git)
+    assert update_repo(repo) == "git pull mislukt (exit 1)"
 
 
 def test_update_repo_rejects_diverged_heads_without_merging(tmp_path: Path):

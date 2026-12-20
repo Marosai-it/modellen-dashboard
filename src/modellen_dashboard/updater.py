@@ -19,18 +19,28 @@ def _git(repo: Path, *args: str) -> subprocess.CompletedProcess:
     )
 
 
-def has_remote(repo: Path) -> bool:
+def _remote_names(repo: Path) -> list[str]:
     result = _git(repo, "remote")
-    return bool(result.returncode == 0 and result.stdout.strip())
+    return result.stdout.split() if result.returncode == 0 else []
+
+
+def has_remote(repo: Path) -> bool:
+    return bool(_remote_names(repo))
 
 
 def update_repo(repo: Path) -> str:
-    """Pull --ff-only als er een remote is. Retourneert een korte, veilige melding."""
+    """Pull expliciet de huidige branch; upstream-config is niet nodig."""
     if not (repo / ".git").exists():
         return "geen git-repo — code draait live vanuit deze map"
-    if not has_remote(repo):
+    remotes = _remote_names(repo)
+    if not remotes:
         return "geen remote geconfigureerd — herstart de app na code-wijzigingen"
-    result = _git(repo, "pull", "--ff-only")
+    remote = "origin" if "origin" in remotes else remotes[0]
+    branch_result = _git(repo, "branch", "--show-current")
+    branch = branch_result.stdout.strip()
+    if branch_result.returncode != 0 or not branch:
+        return f"git pull mislukt (exit {branch_result.returncode or 1})"
+    result = _git(repo, "pull", "--ff-only", remote, branch)
     if result.returncode != 0:
         return f"git pull mislukt (exit {result.returncode})"
     return "git pull geslaagd" if result.stdout.strip() else "al up-to-date"

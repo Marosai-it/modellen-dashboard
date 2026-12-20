@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.27 Update zonder upstream** — ✅ 2026-12-20: de Update-knop faalde met `git pull mislukt (exit 1)` omdat `main` geen upstream had geconfigureerd, terwijl HEAD en origin/main gelijk waren. `update_repo()` kiest nu expliciet `origin` (of de eerste remote) en de huidige branch in plaats van een kale `git pull --ff-only`. Een integratietest zonder upstream faalde vóór de fix en slaagt nu; hostile-output-redaction en detached-HEAD-foutafhandeling zijn ook getest. Volledige suite: 138 tests groen, secret-scan schoon.
+
 - [x] **WO-6.26 Brainstormplannen lokaal** — ✅ 2026-12-20: nieuwe regel in AGENTS.md en NORMS.md (regel 10): brainstorm- en ontwerpnotities horen in `docs/sessions/plans/` en worden alleen na expliciete review en toestemming gepubliceerd. Beide bestaande plannen zijn verplaatst naar die gitignored map en publieke BACKLOG-links zijn vervangen door lokale, niet-klikbare verwijzingen. `git check-ignore` bevestigt beide bestanden; secret-scan schoon.
 
 - [x] **WO-6.25 Tabelsortering herstellen** — ✅ 2026-12-20: de `SortListModel` gebruikte alleen de initiële columnsorter, terwijl headerklikken de samengestelde `ColumnViewSorter` veranderden. Nu delen model en view die samengestelde sorter en wordt de eerste kolom expliciet gezet. Datumkolommen sorteren via `parse_ts()` op het echte tijdstip; `Eerst op api/oidc` bewaart de volledige timestamp voor sortering en kapt alleen de weergave af. Regressietests dekken alle tien lifespan-kolommen in beide richtingen, gemengde UTC-offsets en de gewone modeltabel. 136 tests groen, secret-scan schoon.
