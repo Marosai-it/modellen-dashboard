@@ -48,18 +48,20 @@ def catalog_entries(cache_path: Path = CATALOG_CACHE) -> tuple[dict[str, dict[st
         return {}, f"{type(exc).__name__}: {exc}"
     merged: dict[str, dict[str, Any]] = {}
     sources: dict[str, list[str]] = {}
-    if not isinstance(raw, dict):
+    if not isinstance(raw, dict) or not raw:
         return {}, "onverwacht cacheformaat"
     for key, blob in raw.items():
-        payload = blob.get("payload", {}) if isinstance(blob, dict) else {}
-        if not isinstance(payload, dict) or not isinstance(payload.get("models", []), list):
+        if not isinstance(blob, dict):
             return {}, "onverwacht cacheformaat"
-        for m in payload.get("models", []):
+        payload = blob.get("payload")
+        if not isinstance(payload, dict) or not isinstance(payload.get("models"), list):
+            return {}, "onverwacht cacheformaat"
+        for m in payload["models"]:
             if not isinstance(m, dict):
                 return {}, "onverwacht cacheformaat"
             mid = m.get("id")
-            if not isinstance(mid, str):
-                continue
+            if not isinstance(mid, str) or not mid:
+                return {}, "onverwacht cacheformaat"
             params = m.get("parameters") or {}
             caps = m.get("capabilities") or {}
             if not isinstance(params, dict) or not isinstance(caps, dict):
@@ -100,11 +102,12 @@ def catalog_entries(cache_path: Path = CATALOG_CACHE) -> tuple[dict[str, dict[st
 def _model_ids(payload: Any) -> list[str]:
     if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
         raise ValueError("onverwacht /v1/models-formaat")
-    return sorted({
-        item["id"]
-        for item in payload["data"]
-        if isinstance(item, dict) and isinstance(item.get("id"), str)
-    })
+    ids: list[str] = []
+    for item in payload["data"]:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item["id"]:
+            raise ValueError("ongeldige /v1/models-entry")
+        ids.append(item["id"])
+    return sorted(set(ids))
 
 
 def api_models() -> tuple[list[str], str]:

@@ -138,6 +138,21 @@ def test_event_slices_sort_full_history_before_limiting():
     assert all_events[-1].model == "m0"
 
 
+def test_event_slices_mixed_legacy_uses_reverse_file_order():
+    from datetime import datetime, timedelta, timezone
+    from modellen_dashboard.view import event_slices
+    base = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    events = [
+        HistoryEvent(ts=(base + timedelta(minutes=i)).isoformat(), route="api", event="model_new", model=f"m{i}")
+        for i in range(50)
+    ]
+    events.append(HistoryEvent(ts="legacy", route="api", event="model_new", model="newest-legacy"))
+    inbox, all_events = event_slices(events)
+    assert inbox[0].model == "newest-legacy"
+    assert all_events[0].model == "newest-legacy"
+    assert len(inbox) == 50
+
+
 def test_fmt_event_tolerates_malformed_detail():
     for detail in ("[]", '{"old":5,"new":{"input":1}}', "not-json"):
         event = HistoryEvent(ts="t", route="prices", event="price_changed", model="m", detail=detail)

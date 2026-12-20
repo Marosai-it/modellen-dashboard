@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from modellen_dashboard import sources
 
 
@@ -69,6 +71,31 @@ def test_catalog_rejects_nested_malformed_values(tmp_path):
         cache.write_text(json.dumps({"credential": {"payload": {"models": [model]}}}), encoding="utf-8")
         entries, error = sources.catalog_entries(cache)
         assert entries == {} and "cacheformaat" in error
+
+
+def test_model_ids_rejects_invalid_entries_but_allows_genuine_empty():
+    for payload in ({"data": [None]}, {"data": [{"id": 123}]}, {"data": [{"name": "missing-id"}]}):
+        with pytest.raises(ValueError):
+            sources._model_ids(payload)
+    assert sources._model_ids({"data": []}) == []
+
+
+def test_catalog_rejects_malformed_containers_but_allows_genuine_empty(tmp_path):
+    cache = tmp_path / "catalog.json"
+    for raw in (
+        {},
+        {"credential": 42},
+        {"credential": {}},
+        {"credential": {"payload": {}}},
+        {"credential": {"payload": {"models": [{"id": 123}]}}},
+    ):
+        cache.write_text(json.dumps(raw), encoding="utf-8")
+        entries, error = sources.catalog_entries(cache)
+        assert entries == {} and error
+
+    cache.write_text(json.dumps({"credential": {"payload": {"models": []}}}), encoding="utf-8")
+    entries, error = sources.catalog_entries(cache)
+    assert entries == {} and error == ""
 
 
 def test_api_models_http_error(monkeypatch):

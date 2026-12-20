@@ -23,7 +23,7 @@ from pathlib import Path
 
 from . import prices as prices_mod
 from . import sources
-from .history import append_events, diff, ensure_private_dir, load_latest, save_snapshot
+from .history import append_events, diff, ensure_private_dir, load_latest, save_snapshot, validate_history_for_append
 from .model import HistoryEvent, ModelInfo, Snapshot
 
 DEFAULT_STATE_DIR = Path.home() / ".local" / "state" / "modellen-dashboard"
@@ -147,9 +147,12 @@ def _collect_unlocked(
     events = diff(previous, snapshot) + price_events
     # change-only: snapshot-bestand alleen bij events, eerste run of dag-heartbeat; latest.json altijd
     write_file = bool(events) or previous is None or _heartbeat_due(state_dir, ts)
+    history_path = state_dir / "history.json"
+    if events:
+        validate_history_for_append(history_path)  # valideer vóór latest wordt geschreven
     save_snapshot(state_dir, snapshot, write_file=write_file)
     if events:
-        append_events(state_dir / "history.json", events)
+        append_events(history_path, events)
     return snapshot, events
 
 

@@ -241,6 +241,27 @@ def test_collect_refuses_to_overwrite_corrupt_latest(tmp_path: Path, monkeypatch
     assert not (tmp_path / "history.json").exists()
 
 
+def test_corrupt_history_does_not_advance_latest_or_lose_next_event(tmp_path: Path, monkeypatch):
+    ids = ["m1"]
+    monkeypatch.setattr(sources, "api_models", lambda: (ids, ""))
+    collector.collect(tmp_path, routes=("api",), prices_path=None, now="2026-01-01T00:00:00+00:00")
+    latest = tmp_path / "latest.json"
+    before = latest.read_text(encoding="utf-8")
+    snapshot_count = len(list((tmp_path / "snapshots").glob("*.json")))
+    history_path = tmp_path / "history.json"
+    history_path.write_text("[]", encoding="utf-8")
+    ids.append("m2")
+
+    with pytest.raises(ValueError, match="corrupt history.json"):
+        collector.collect(tmp_path, routes=("api",), prices_path=None, now="2026-01-01T00:01:00+00:00")
+    assert latest.read_text(encoding="utf-8") == before
+    assert len(list((tmp_path / "snapshots").glob("*.json"))) == snapshot_count
+
+    history_path.write_text('{"version":2,"events":[]}', encoding="utf-8")
+    _snap, events = collector.collect(tmp_path, routes=("api",), prices_path=None, now="2026-01-01T00:02:00+00:00")
+    assert any(e.event == "model_new" and e.model == "m2" for e in events)
+
+
 def test_main_total_route_failure_exits_1_but_partial_failure_exits_0(tmp_path: Path, monkeypatch, capsys):
     monkeypatch.setattr(sources, "api_models", lambda: ([], "api down"))
     monkeypatch.setattr(sources, "oidc_models", lambda: (["m"], ""))

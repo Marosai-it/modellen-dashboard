@@ -39,15 +39,13 @@ def parse_ts(ts: str) -> datetime | None:
 
 
 def sort_events(events: list[HistoryEvent]) -> list[HistoryEvent]:
-    """Sorteer newest-first; legacy zonder ISO-ts behoudt omgekeerde bestandsvolgorde."""
+    """Sorteer newest-first; bij legacy-ts is omgekeerde bestandsvolgorde de fallback."""
+    parsed_events = [(index, event, parse_ts(event.ts)) for index, event in enumerate(events)]
+    if any(parsed is None for _index, _event, parsed in parsed_events):
+        return events[::-1]
     fallback = datetime.min.replace(tzinfo=timezone.utc)
-
-    def key(item: tuple[int, HistoryEvent]):
-        index, event = item
-        parsed = parse_ts(event.ts)
-        return parsed is not None, parsed or fallback, index
-
-    return [event for _index, event in sorted(enumerate(events), key=key, reverse=True)]
+    ordered = sorted(parsed_events, key=lambda item: (item[2] or fallback, item[0]), reverse=True)
+    return [event for _index, event, _parsed in ordered]
 
 
 def _price_values(price: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -166,15 +164,21 @@ def _append_archive(archive_path: Path, events: list[HistoryEvent]) -> None:
     os.chmod(archive_path, 0o600)
 
 
+def validate_history_for_append(path: Path) -> None:
+    """Weiger een corrupte history voordat een caller andere state wijzigt."""
+    current, valid_container, has_entries = _read_history(path)
+    if path.exists() and (not valid_container or (has_entries and not current)):
+        raise ValueError("corrupt history.json; refusing to overwrite")
+
+
 def append_events(path: Path, events: list[HistoryEvent], max_events: int = MAX_EVENTS) -> int:
     """Append events atomisch (0600), dedup op event-id; geroteerde events → archief.
 
     Retourneert aantal events in history.json na append.
     """
     ensure_private_dir(path.parent)
-    current, valid_container, has_entries = _read_history(path)
-    if path.exists() and (not valid_container or (has_entries and not current)):
-        raise ValueError("corrupt history.json; refusing to overwrite")
+    validate_history_for_append(path)
+    current, _valid_container, _has_entries = _read_history(path)
     known_ids = {e.id for e in current}
     fresh: list[HistoryEvent] = []
     for event in events:  # dedup tegen file én binnen de batch zelf
