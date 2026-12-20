@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.10 UI- en securityfollow-up** — ✅ 2026-12-20: `CollectorMonitor` meldt terminale status vóór een nieuwe start; `StatusBoard` behoudt snapshot/collector/update-meldingen over reloads; git-output wordt niet meer rauw getoond; quoted JSON/YAML-keys worden gescand; route-errors zijn defensief; README-timercommando gededupliceerd; 87 tests groen.
+
 - [x] **WO-6.9 Parser- en eventcorrectheid** — ✅ 2026-12-20: currency-gaps kunnen geen prijzen uit buurrijen lenen; missing currency normaliseert naar USD en None→waarde geeft geen event; misvormde price-details/catalogus/prijzen zijn veilig; volledige history wordt chronologisch gesorteerd vóór de 50-event inbox-slice; 83 tests groen.
 
 - [x] **WO-6.8 State-integriteit na review** — ✅ 2026-12-20: geldige history/model-entries blijven behouden bij slechte buur-entries; volledig corrupte history/latest wordt niet overschreven en collect stopt met een error; `routes_ok`/`routes_error` en `route_first_seen` krijgen typevalidatie; overbodige merge-toewijzing verwijderd; 76 tests groen.

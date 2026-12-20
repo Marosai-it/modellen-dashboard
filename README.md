@@ -36,7 +36,7 @@ Generates the `.desktop` and systemd user units with the actual checkout path, s
 systemctl --user daemon-reload
 systemctl --user enable --now modellen-dashboard-collect.timer   # every 5 min: full collect
 systemctl --user enable --now modellen-dashboard-quick.timer      # every 30 s: quick poll
-systemctl --user enable --now modellen-dashboard-prices.timer 2>/dev/null || systemctl --user enable --now modellen-dashboard-prices.timer
+systemctl --user enable --now modellen-dashboard-prices.timer
 ```
 
 ## Updates

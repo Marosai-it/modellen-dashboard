@@ -4,6 +4,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from modellen_dashboard import updater
 from modellen_dashboard.updater import has_remote, update_repo
 
 
@@ -51,6 +52,25 @@ def test_update_repo_fast_forwards_to_origin_head(tmp_path: Path):
     update_repo(clone)
 
     assert _head(clone) == _head(origin)
+
+
+def test_update_repo_redacts_hostile_git_output(tmp_path: Path, monkeypatch):
+    repo = tmp_path / "repo"
+    (repo / ".git").mkdir(parents=True)
+    hostile = "https://user:secret@example.com/private"
+    for returncode in (0, 1):
+        def fake_git(_repo, *args, _rc=returncode):
+            if args == ("remote",):
+                return subprocess.CompletedProcess(args, 0, stdout="origin\n", stderr="")
+            return subprocess.CompletedProcess(args, _rc, stdout=hostile, stderr=hostile)
+
+        monkeypatch.setattr(updater, "_git", fake_git)
+        msg = updater.update_repo(repo)
+        assert "secret" not in msg and "example.com" not in msg and "/private" not in msg
+        if returncode == 0:
+            assert msg == "git pull geslaagd"
+        else:
+            assert "exit 1" in msg
 
 
 def test_update_repo_rejects_diverged_heads_without_merging(tmp_path: Path):

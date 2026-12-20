@@ -32,7 +32,5 @@ def update_repo(repo: Path) -> str:
         return "geen remote geconfigureerd — herstart de app na code-wijzigingen"
     result = _git(repo, "pull", "--ff-only")
     if result.returncode != 0:
-        detail = (result.stderr or result.stdout).strip().splitlines()
-        return "git pull mislukt: " + (detail[0] if detail else f"exit {result.returncode}")
-    out = (result.stdout or "").strip().splitlines()
-    return out[0] if out else "al up-to-date"
+        return f"git pull mislukt (exit {result.returncode})"
+    return "git pull geslaagd" if result.stdout.strip() else "al up-to-date"

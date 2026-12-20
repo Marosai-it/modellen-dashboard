@@ -65,8 +65,10 @@ class CollectorMonitor:
         self.process: subprocess.Popen | None = None
 
     def start(self) -> str:
-        if self.process is not None and self.process.poll() is None:
-            return "running"
+        if self.process is not None:
+            status = self.poll()
+            if status != "missing":
+                return status  # terminale status eerst melden; nieuwe start bij volgende aanroep
         self.process = run_collector(self.state_dir)
         return "missing" if self.process is None else "started"
 
@@ -78,6 +80,18 @@ class CollectorMonitor:
             return "running"
         self.process = None
         return "ok" if returncode == 0 else f"error:{returncode}"
+
+
+class StatusBoard:
+    """Onafhankelijke statusregels die een reload overleven."""
+
+    def __init__(self):
+        self.snapshot = ""
+        self.collector = ""
+        self.update = ""
+
+    def text(self) -> str:
+        return "  |  ".join(part for part in (self.snapshot, self.collector, self.update) if part)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -119,6 +133,7 @@ def main(argv: list[str] | None = None) -> int:
             super().__init__(application_id="ai.mistral.modellen-dashboard")
             self.state_dir = state_dir
             self.collector = CollectorMonitor(state_dir)
+            self.status = StatusBoard()
             self.updating = False
 
         def do_activate(self):
@@ -184,10 +199,14 @@ def main(argv: list[str] | None = None) -> int:
             if rebuild:
                 self.reload()
 
+        def _set_status(self):
+            self.status_label.set_text(self.status.text())
+
         def reload(self):
             snapshot, previous, history = load_state(self.state_dir)
             if snapshot is None:
-                self.status_label.set_text("nog geen data — draai de collector")
+                self.status.snapshot = "nog geen data — draai de collector"
+                self._set_status()
                 return
             events, all_events = event_slices(history)
             for route, _title in ROUTE_VIEWS:
@@ -209,23 +228,32 @@ def main(argv: list[str] | None = None) -> int:
             errors = {k: v for k, v in snapshot.routes_error.items() if v}
             status = f"snapshot {snapshot.ts[:19]} — {len(snapshot.models)} modellen — routes: {snapshot.routes_ok}"
             if errors:
-                status += "  ⚠ " + "; ".join(f"{k}: {v[:70]}" for k, v in errors.items())
-            self.status_label.set_text(status)
+                status += "  ⚠ " + "; ".join(f"{k}: {str(v)[:70]}" for k, v in errors.items())
+            self.status.snapshot = status
+            self._set_status()
 
         def _start_collector(self):
             status = self.collector.start()
+            if status == "ok" or status.startswith("error:"):
+                self._collector_finished(status)
+                return
             if status == "missing":
-                self.status_label.set_text("collector niet gevonden")
-            elif status == "started":
-                self.status_label.set_text("collector draait…")
+                self.status.collector = "collector niet gevonden"
+            else:
+                self.status.collector = "collector draait…"
+            self._set_status()
+
+        def _collector_finished(self, status: str):
+            self.status.collector = "" if status == "ok" else (
+                f"collector mislukt (exit {status.split(':')[1]}); zie collector.log"
+            )
+            self.reload()
 
         def _poll_collector(self):
             status = self.collector.poll()
             if status in ("running", "missing"):
                 return True
-            self.reload()
-            if status.startswith("error:"):
-                self.status_label.set_text(f"collector mislukt (exit {status.split(':')[1]}); zie collector.log")
+            self._collector_finished(status)
             return True
 
         def refresh(self):
@@ -235,7 +263,8 @@ def main(argv: list[str] | None = None) -> int:
             if self.updating:
                 return
             self.updating = True
-            self.status_label.set_text("update: git pull draait…")
+            self.status.update = "update: git pull draait…"
+            self._set_status()
 
             def worker():
                 try:
@@ -248,8 +277,9 @@ def main(argv: list[str] | None = None) -> int:
 
         def _update_done(self, msg: str):
             self.updating = False
+            self.status.update = f"update: {msg}"
             self._start_collector()
-            self.status_label.set_text(f"update: {msg}")
+            self._set_status()
             return False
 
         def _auto_refresh(self):

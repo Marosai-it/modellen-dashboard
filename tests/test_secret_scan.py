@@ -49,6 +49,13 @@ def test_detects_plain_mistral_keys(tmp_path: Path, name: str):
     assert rc == 1 and fake not in out
 
 
+def test_detects_quoted_json_key(tmp_path: Path):
+    fake = "abcdefghijklmnopqrst"
+    (tmp_path / "leak.json").write_text(f'{{"MISTRAL_API_KEY": "{fake}"}}\n')
+    rc, out = _run(tmp_path)
+    assert rc == 1 and fake not in out
+
+
 def test_detects_entire_10_private_range(tmp_path: Path):
     (tmp_path / "leak.txt").write_text("INTERNAL_HOST=10.1.2.3\n")
     rc, out = _run(tmp_path)

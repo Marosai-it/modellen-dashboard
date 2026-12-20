@@ -13,7 +13,7 @@ from pathlib import Path
 
 PATTERNS = [
     re.compile(r"sk-[A-Za-z0-9_-]{20,}"),
-    re.compile(r"\bMISTRAL_(?:API|BUDGET)_KEY\s*[:=]\s*[\"']?[A-Za-z0-9_-]{16,}", re.IGNORECASE),
+    re.compile(r"\bMISTRAL_(?:API|BUDGET)_KEY[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9_-]{16,}", re.IGNORECASE),
     re.compile(r"Bearer\s+[A-Za-z0-9._-]{20,}"),
     re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),

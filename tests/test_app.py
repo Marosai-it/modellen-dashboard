@@ -37,6 +37,39 @@ def test_collector_monitor_start_running_success_and_error(tmp_path: Path, monke
     assert monitor.poll() == "error:2"
 
 
+def test_collector_monitor_reports_terminal_before_restart(tmp_path: Path, monkeypatch):
+    terminal = FakeProcess(2)
+    monitor = app.CollectorMonitor(tmp_path)
+    monitor.process = terminal
+    calls = []
+
+    def start_new(_state_dir):
+        calls.append("start")
+        return FakeProcess(0)
+
+    monkeypatch.setattr(app, "run_collector", start_new)
+    assert monitor.start() == "error:2"
+    assert monitor.process is None and calls == []
+    assert monitor.start() == "started"
+    assert calls == ["start"]
+
+
+def test_status_board_preserves_update_and_collector_messages():
+    status = app.StatusBoard()
+    status.snapshot = "snapshot old"
+    status.collector = "collector draait…"
+    status.update = "update: git pull mislukt (exit 1)"
+    assert "snapshot old" in status.text()
+    assert "collector draait" in status.text()
+    assert "git pull mislukt" in status.text()
+
+    status.snapshot = "snapshot new"
+    status.collector = ""
+    text = status.text()
+    assert "snapshot new" in text and "snapshot old" not in text
+    assert "git pull mislukt" in text
+
+
 def test_collector_monitor_reports_missing_launcher(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(app, "run_collector", lambda _state_dir: None)
     monitor = app.CollectorMonitor(tmp_path)
