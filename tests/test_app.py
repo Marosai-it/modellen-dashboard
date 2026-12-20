@@ -54,6 +54,21 @@ def test_collector_monitor_reports_terminal_before_restart(tmp_path: Path, monke
     assert calls == ["start"]
 
 
+def test_app_start_helper_reports_terminal_then_starts_requested_run(tmp_path: Path, monkeypatch):
+    terminal = FakeProcess(2)
+    monitor = app.CollectorMonitor(tmp_path)
+    monitor.process = terminal
+    new_process = FakeProcess(None)
+    monkeypatch.setattr(app, "run_collector", lambda _state_dir: new_process)
+    reported = []
+
+    status = app.start_monitored_collector(monitor, reported.append)
+
+    assert reported == ["error:2"]
+    assert status == "started"
+    assert monitor.process is new_process
+
+
 def test_status_board_preserves_update_and_collector_messages():
     status = app.StatusBoard()
     status.snapshot = "snapshot old"
@@ -68,6 +83,17 @@ def test_status_board_preserves_update_and_collector_messages():
     text = status.text()
     assert "snapshot new" in text and "snapshot old" not in text
     assert "git pull mislukt" in text
+
+
+def test_status_board_keeps_last_terminal_result_while_new_run_is_active():
+    status = app.StatusBoard()
+    status.collector_result = "collector mislukt (exit 2); zie collector.log"
+    status.collector = "collector draait…"
+    assert "exit 2" in status.text() and "collector draait" in status.text()
+
+    status.collector_result = "collector ok"
+    assert "exit 2" not in status.text()
+    assert "collector ok" in status.text()
 
 
 def test_collector_monitor_reports_missing_launcher(tmp_path: Path, monkeypatch):

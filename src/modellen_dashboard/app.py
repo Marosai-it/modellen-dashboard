@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import threading
+from collections.abc import Callable
 from pathlib import Path
 
 from .history import ensure_private_dir, load_history, load_latest, load_previous
@@ -82,16 +83,28 @@ class CollectorMonitor:
         return "ok" if returncode == 0 else f"error:{returncode}"
 
 
+def start_monitored_collector(monitor: CollectorMonitor, on_terminal: Callable[[str], None]) -> str:
+    """Meld een terminale run en start daarna de explicitement gevraagde nieuwe run."""
+    status = monitor.start()
+    if status == "ok" or status.startswith("error:"):
+        on_terminal(status)
+        status = monitor.start()
+    return status
+
+
 class StatusBoard:
     """Onafhankelijke statusregels die een reload overleven."""
 
     def __init__(self):
         self.snapshot = ""
         self.collector = ""
+        self.collector_result = ""
         self.update = ""
 
     def text(self) -> str:
-        return "  |  ".join(part for part in (self.snapshot, self.collector, self.update) if part)
+        return "  |  ".join(
+            part for part in (self.snapshot, self.collector, self.collector_result, self.update) if part
+        )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -233,10 +246,7 @@ def main(argv: list[str] | None = None) -> int:
             self._set_status()
 
         def _start_collector(self):
-            status = self.collector.start()
-            if status == "ok" or status.startswith("error:"):
-                self._collector_finished(status)
-                return
+            status = start_monitored_collector(self.collector, self._collector_finished)
             if status == "missing":
                 self.status.collector = "collector niet gevonden"
             else:
@@ -244,7 +254,8 @@ def main(argv: list[str] | None = None) -> int:
             self._set_status()
 
         def _collector_finished(self, status: str):
-            self.status.collector = "" if status == "ok" else (
+            self.status.collector = ""
+            self.status.collector_result = "collector ok" if status == "ok" else (
                 f"collector mislukt (exit {status.split(':')[1]}); zie collector.log"
             )
             self.reload()

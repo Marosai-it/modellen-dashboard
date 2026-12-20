@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.13 UI-herstart na review** — ✅ 2026-12-20: `start_monitored_collector()` meldt eerst de terminale status en start daarna de gevraagde nieuwe run, zodat Verversen/Update niet zonder collect eindigen; `StatusBoard.collector_result` behoudt de laatste terminale melding naast de running-status; app-level tests voor report-then-start en statuspersistentie groen; 94 tests totaal.
+
 - [x] **WO-6.12 Collector- en eventrobustheid** — ✅ 2026-12-20: `validate_history_for_append()` draait vóór elke snapshot-write, zodat corrupte history niet eerst latest bijwerkt en een retry het event opnieuw kan loggen; misvormde API/catalogus-payloads geven een route-error terwijl echte `data: []`/`models: []` autoritatief blijven; bij één onparseerbare timestamp gebruikt event-sorting omgekeerde bestandsvolgorde voor inbox én geschiedenis; 92 tests groen.
 
 - [x] **WO-6.11 Installatie-hardening** — ✅ 2026-12-20: repo-pad wordt gecanonicaliseerd; Python-template-rendering vervangt sed en gaat veilig om met `&`/`|`; desktop/systemd executable-paden zijn gequote en ge-escaped; tests dekken absolute, relatieve en space/metateken-paden met `shlex`; 88 tests plus native `desktop-file-validate` en alle drie `systemd-analyze verify`-checks groen.
