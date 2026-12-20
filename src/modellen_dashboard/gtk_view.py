@@ -326,12 +326,17 @@ class DataTable(Gtk.Box):
         self._scroll = scroll
         self.append(scroll)
         self.empty_state: EmptyState | None = None
+        self.operation_error = False
         if with_filter:
             self.empty_state = EmptyState(action_label="Filters wissen", on_action=self._clear_filters)
             self.append(self.empty_state)
             self.store.connect("items-changed", self._on_items_changed)
             self.sort_model.connect("items-changed", self._on_items_changed)
             self._on_items_changed()
+
+    def set_operation_error(self, error: bool) -> None:
+        self.operation_error = error
+        self._on_items_changed()
 
     def _clear_filters(self) -> None:
         self.search.set_text("")
@@ -345,6 +350,10 @@ class DataTable(Gtk.Box):
         visible_rows = self.sort_model.get_n_items()
         total_rows = self.store.get_n_items()
         is_empty = visible_rows == 0
+        if is_empty and self.operation_error:
+            self._scroll.set_visible(False)
+            self.empty_state.set_visible(False)
+            return
         self._scroll.set_visible(not is_empty)
         self.empty_state.set_visible(is_empty)
         if not is_empty:
@@ -503,18 +512,20 @@ def build_events_expander(
     total_count: int,
     read_ids: set[str] | None = None,
     on_change=None,
+    unread_count: int | None = None,
 ) -> Adw.ExpanderRow:
     """Inbox 'Laatste events': toont ALLEEN ongelezen events.
 
     - per-event checkbox = selectie; 'alles selecteren' = alles selecteren
     - 'Als gelezen markeren' markeert de selectie (of alles als niets geselecteerd) als gelezen
       en verwijdert die rijen direct uit de inbox (in-place, geen rebuild)
-    - titel: 'Laatste events — N ongelezen (van M)'; leeg → 'geen ongelezen events'
+    - titel: 'Laatste events — N ongelezen (van M)'; N komt uit unread_count (standaard zichtbare rijen)
+    - start dicht; oude ongelezen buiten de 50-rijen-inbox worden expliciet in de leegtekst gemeld
     - on_change(new_read_ids): app slaat read-state op
     """
     read_ids = read_ids or set()
-    expander = Adw.ExpanderRow(title="")
-    expander.set_expanded(len(unread_events) > 0)
+    expander = Adw.ExpanderRow(title="")  # opent nooit automatisch; de app bewaart de gebruikersstaat
+    remaining_unread = len(unread_events) if unread_count is None else unread_count
 
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
     header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -529,17 +540,22 @@ def build_events_expander(
     rows: dict[str, Gtk.Box] = {}  # event_id → row
     checks: dict[str, Gtk.CheckButton] = {}
 
-    def _set_title(n_unread: int):
+    def _set_title():
         expander.set_title(
-            f"Laatste events — {n_unread} ongelezen (van {total_count})"
-            if n_unread
+            f"Laatste events — {remaining_unread} ongelezen (van {total_count})"
+            if remaining_unread
             else f"Laatste events ({total_count}, alles gelezen)"
         )
+
+    def _empty_text():
+        if remaining_unread:
+            return f"geen ongelezen events in deze inbox; {remaining_unread} oudere ongelezen in Geschiedenis"
+        return "geen ongelezen events 🎉"
 
     def emit():
         if on_change:
             on_change(set(current_read))
-        _set_title(len(rows))
+        _set_title()
         if not rows:
             w = box.get_first_child()
             has_ph = False
@@ -548,7 +564,7 @@ def build_events_expander(
                     has_ph = True
                 w = w.get_next_sibling()
             if not has_ph:
-                box.append(Gtk.Label.new("geen ongelezen events 🎉"))
+                box.append(Gtk.Label.new(_empty_text()))
 
     def on_toggle(btn, event_id):
         if btn.get_active():
@@ -561,12 +577,14 @@ def build_events_expander(
             check.set_active(btn.get_active())
 
     def on_mark_all(*_):
+        nonlocal remaining_unread
         targets = selected if selected else set(rows)  # niets geselecteerd → alles markeren
         for event_id in targets:
             current_read.add(event_id)
             row = rows.pop(event_id, None)
             if row is not None:
                 box.remove(row)
+        remaining_unread = max(0, remaining_unread - len(targets))
         selected.clear()
         select_all.set_active(False)
         emit()
@@ -591,8 +609,8 @@ def build_events_expander(
         checks[event.id] = check
         box.append(row)
 
-    _set_title(len(rows))
+    _set_title()
     if not rows:
-        box.append(Gtk.Label.new("geen ongelezen events 🎉"))
+        box.append(Gtk.Label.new(_empty_text()))
     expander.add_row(box)
     return expander

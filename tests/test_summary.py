@@ -60,6 +60,13 @@ def test_full_fresh_summary_is_plain_and_singular():
         assert "routes_ok" not in text and "True" not in text and "{" not in text
 
 
+def test_full_fresh_summary_accepts_collectors_empty_error_strings():
+    snapshot = _healthy(routes_error={route: "" for route in ROUTES})
+    summary = build_snapshot_summary(snapshot)
+    assert summary is not None
+    assert summary.headline.startswith("Bijgewerkt:")
+
+
 def test_full_fresh_empty_snapshot_has_zero_models_copy():
     summary = build_snapshot_summary(_healthy(models={}))
     assert summary is not None

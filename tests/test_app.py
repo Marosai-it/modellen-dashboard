@@ -86,31 +86,59 @@ def test_ui_pipeline_does_not_sort_legacy_events_twice():
     assert unread[0].model == "newest-legacy"
 
 
-def test_status_board_preserves_update_and_collector_messages():
+def test_operation_banner_preserves_update_and_collector_messages():
     status = app.StatusBoard()
-    status.snapshot = "snapshot old"
-    status.collector = "collector draait…"
-    status.update = "update: git pull mislukt (exit 1)"
-    assert "snapshot old" in status.text()
-    assert "collector draait" in status.text()
-    assert "git pull mislukt" in status.text()
+    status.snapshot_missing = False
+    status.collector_state = "running"
+    status.collector_exit_code = 2
+    status.update_message = "Update: git pull mislukt (exit 1)"
+    status.update_state = "error"
+    messages, busy, error = app.operation_banner_model(status, True)
+    text = "\n".join(messages)
+    assert busy and error
+    assert "Nieuwe gegevens ophalen" in text
+    assert "foutcode 2" in text
+    assert "Update: git pull mislukt" in text
+    assert "routes_ok" not in text
 
-    status.snapshot = "snapshot new"
-    status.collector = ""
-    text = status.text()
-    assert "snapshot new" in text and "snapshot old" not in text
-    assert "git pull mislukt" in text
 
-
-def test_status_board_keeps_last_terminal_result_while_new_run_is_active():
+def test_operation_banner_keeps_last_error_during_retry_until_success():
     status = app.StatusBoard()
-    status.collector_result = "collector mislukt (exit 2); zie collector.log"
-    status.collector = "collector draait…"
-    assert "exit 2" in status.text() and "collector draait" in status.text()
+    status.snapshot_missing = False
+    status.collector_state = "running"
+    status.collector_exit_code = 2
+    messages, busy, error = app.operation_banner_model(status, True)
+    assert busy and error
+    assert any("foutcode 2" in message for message in messages)
 
-    status.collector_result = "collector ok"
-    assert "exit 2" not in status.text()
-    assert "collector ok" in status.text()
+    status.collector_state = "idle"
+    status.collector_exit_code = None
+    messages, busy, error = app.operation_banner_model(status, True)
+    assert messages == [] and not busy and not error
+
+
+def test_operation_banner_no_snapshot_copy_yields_to_collector_error():
+    status = app.StatusBoard()
+    messages, busy, error = app.operation_banner_model(status, None)
+    assert not busy and not error
+    assert len(messages) == 1 and "Geen actuele gegevens beschikbaar" in messages[0]
+
+    status.collector_exit_code = 1
+    messages, busy, error = app.operation_banner_model(status, None)
+    assert error and not busy
+    assert any("Verversen mislukt" in message for message in messages)
+    assert any("kunnen ontbreken of ouder zijn" in message for message in messages)
+    assert all("Geen actuele gegevens beschikbaar" not in message for message in messages)
+
+
+def test_missing_collector_suppresses_stale_exit_copy():
+    status = app.StatusBoard()
+    status.collector_state = "missing"
+    status.collector_exit_code = 2
+    messages, _busy, error = app.operation_banner_model(status, None)
+    assert error
+    assert any("niet beschikbaar" in message for message in messages)
+    assert all("foutcode 2" not in message for message in messages)
 
 
 def test_collector_monitor_reports_missing_launcher(tmp_path: Path, monkeypatch):
@@ -173,3 +201,18 @@ def test_main_refresh_propagates_collector_failure(tmp_path: Path, monkeypatch, 
     monkeypatch.setattr(app, "load_state", lambda _state_dir: (_ for _ in ()).throw(AssertionError("may not load")))
     assert app.main(["--state-dir", str(tmp_path), "--dump", "--refresh"]) == 3
     assert "collector.log" in capsys.readouterr().err
+
+
+def test_main_dump_all_maps_to_unfiltered_route(tmp_path: Path, monkeypatch, capsys):
+    snapshot = Snapshot(ts="2026-12-20T10:00:00+00:00", models={})
+    monkeypatch.setattr(app, "load_state", lambda _state_dir: (snapshot, None, []))
+    seen = {}
+
+    def fake_dump(_snapshot, _history, *, route, previous):
+        seen["route"] = route
+        return "ok"
+
+    monkeypatch.setattr(app, "dump_text", fake_dump)
+    assert app.main(["--state-dir", str(tmp_path), "--dump", "--route", "all"]) == 0
+    assert seen["route"] is None
+    assert capsys.readouterr().out.strip() == "ok"

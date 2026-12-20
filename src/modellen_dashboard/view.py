@@ -137,7 +137,7 @@ def build_snapshot_summary(snapshot: Snapshot | None, busy_routes: Collection[st
     has_displayable_data = None if prior is None and not snapshot.models else bool(snapshot.models) or bool(prior)
 
     checked_all = checked is not None and all(route in checked for route in ROUTES)
-    healthy = all(snapshot.routes_ok.get(route) is True for route in ROUTES) and not snapshot.routes_error
+    healthy = all(snapshot.routes_ok.get(route) is True for route in ROUTES) and not any(snapshot.routes_error.values())
     full_fresh = checked_all and healthy
     timestamp = _format_timestamp(snapshot.ts)
     timestamp_detail = _format_timestamp(snapshot.ts, full=True)

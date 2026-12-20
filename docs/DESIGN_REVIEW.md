@@ -2,7 +2,7 @@
 
 Laatste update: 2026-12-20
 
-**Status: goedgekeurd eerste increment — WO-6.19 en WO-6.20 geïmplementeerd; app-integratie (WO-6.21) volgt.**
+**Status: goedgekeurd eerste increment — WO-6.19 t/m WO-6.21 geïmplementeerd; detailredactie (WO-6.22) en uitgebreide GTK-tests (WO-6.23) volgen.**
 
 ## Uitgangspunt
 
