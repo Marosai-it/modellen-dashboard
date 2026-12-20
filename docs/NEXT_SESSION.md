@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.1 Secret-scan hardening (review 1–2)** — ✅ 2026-12-20: getrackte `.env`-bestanden worden gescand; gewone Mistral-keyvariabelen en het volledige private 10/8-blok gedetecteerd; gematchte regels worden niet meer geprint; 50 tests groen.
+
 - [x] **WO-5.1 Publiceer-voorbereiding (GitHub)** — ✅ 2026-12-20: API-route standalone (stdlib, zonder Vibe), OIDC optioneel/graceful; `.desktop.in` template + install.sh genereert met $HOME; LICENSE (MIT), SECURITY.md, CONTRIBUTING.md, issue template, CI (pytest + scripts/check_secrets.py); README EN quickstart + privacy; 42 tests groen; secret-scan schoon; publish-branch met schone history. Repo aanmaken/pushen: zie PUBLIC_REPO.md.
 
 - [x] **WO-1.1–1.4 Collector** — ✅ 2026-12-20: draait exit 0, 68 modellen (catalog/api/oidc), schrijft `latest.json` + `history.json`; 17 tests groen; geen secrets in output.

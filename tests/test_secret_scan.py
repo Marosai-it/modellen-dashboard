@@ -5,6 +5,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_secrets.py"
 
 
@@ -29,10 +31,25 @@ def test_detects_api_key(tmp_path: Path):
     (tmp_path / "leak.py").write_text(f"KEY = '{fake}'\n")
     rc, out = _run(tmp_path)
     assert rc == 1 and "MOGELIJK SECRET" in out
+    assert fake not in out  # de scan mag het secret niet naar CI-logs kopiëren
 
 
-def test_ignores_env_files(tmp_path: Path):
+def test_scans_tracked_env_files(tmp_path: Path):
     fake = "sk-" + "abcdefghijklmnopqrstuvwxyz0123456789"
     (tmp_path / ".env").write_text(f"MISTRAL_API_KEY={fake}\n")
     rc, out = _run(tmp_path)
-    assert rc == 0
+    assert rc == 1 and fake not in out
+
+
+@pytest.mark.parametrize("name", ["MISTRAL_API_KEY", "MISTRAL_BUDGET_KEY"])
+def test_detects_plain_mistral_keys(tmp_path: Path, name: str):
+    fake = "abcdefghijklmnopqrstuvwxyz0123456789"
+    (tmp_path / "leak.txt").write_text(f"{name}={fake}\n")
+    rc, out = _run(tmp_path)
+    assert rc == 1 and fake not in out
+
+
+def test_detects_entire_10_private_range(tmp_path: Path):
+    (tmp_path / "leak.txt").write_text("INTERNAL_HOST=10.1.2.3\n")
+    rc, out = _run(tmp_path)
+    assert rc == 1 and "10.1.2.3" not in out
