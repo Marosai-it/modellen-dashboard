@@ -13,6 +13,7 @@ src/modellen_dashboard/
 ├── prices.py                   prijzen laden/ refreshen (data/prices.json + docs.mistral.ai)
 ├── history.py                  snapshot-diff → events (new/removed/price-change)
 ├── model.py                    datamodel: ModelInfo, Snapshot, HistoryEvent
+├── settings.py                 private, niet-geheime UI-voorkeuren (thema)
 ├── app.py                      GTK4/Adw UI (system python3) + --dump (headless/CLI)
 ├── gtk_view.py                 herbruikbare GTK-componenten en tabellen
 ├── style.css                   zes semantische licht/donker-tokens via root-classes
@@ -55,11 +56,13 @@ UI (system python3, GTK4)
 - `latest.json` — meest recente snapshot (schema versie 2; v1 migreert bij laden)
 - `snapshots/<ts>.json` — history (geroteerd, max 500 bestanden)
 - `history.json` — eventlog: `{ts, route, event, model, detail}`
+- `settings.json` — niet-geheime UI-voorkeur voor thema (versie 1: `system`, `light` of `dark`)
 
 State-directories worden geforceerd op mode 0700 en state-bestanden op 0600. `load_previous()` kiest de nieuwste genummerde snapshot met een geparste timestamp ouder dan `latest.json`; ook als latest zelf geen genummerd bestand heeft (change-only). Ongeldige JSON-vormen worden als lege state of route-error behandeld. Afzonderlijke corrupte history/model-entries worden overgeslagen als er geldige entries overblijven; een volledig corrupte `history.json` of `latest.json` wordt nooit stilzwijgend overschreven — de collector stopt met een error om dataverlies te voorkomen.
 
 ## Contracten (interfaces)
 
+- `settings.py`: `load_theme(path) -> str` leest alleen versie 1 met `system`, `light` of `dark`; een ontbrekende of corrupte file geeft `system` zonder te schrijven. `save_theme(path, theme)` weigert andere waarden en schrijft via een tijdelijk bestand in dezelfde map, `fsync`, mode 0600 en atomische `os.replace()`; de state-dir wordt 0700 en een mislukte replace behoudt de oude file. Onbekende JSON-velden worden niet overgenomen.
 - `readstate.py`: read-state in state-dir/read.json (prune bij load tegen history-IDs); `mark_read(path, events, ids|None=all)`; `inbox()` sorteert ongelezen events newest-first op geparste timestamp voor directe aanroepers. De UI gebruikt `filter_unread()` op de al gesorteerde `event_slices()`-lijst, zodat er niet tweemaal wordt gesorteerd. Als minstens één timestamp onparseerbaar is, gebruiken inbox en geschiedenis omgekeerde bestandsvolgorde als expliciete legacy-fallback.
 - `app.py`: `run_collector()` geeft een `Popen` of `None`; `CollectorMonitor` voorkomt dubbele start en `start_monitored_collector()` meldt een terminale status vóór een nieuwe run. `StatusBoard` houdt `snapshot_missing`, `collector_state`, `collector_exit_code`, `update_message` en `update_state` gestructureerd bij; `operation_banner_model()` levert berichten plus expliciete busy/error-vlaggen. Een eerdere collectorfout blijft tijdens een retry zichtbaar, maar een ontbrekende collector onderdrukt de oude exitcopy. De GUI opent zonder snapshot met een lege staat; `--dump` geeft dan exit 1. `STACK_VIEWS` begint met `all` (Alle routes), dat in de CLI en `build_rows()` naar `route=None` mapt. Update vraagt bevestiging via `AlertDialog` met een `MessageDialog`-fallback en start niet naast een collector. De gemeenschappelijke outer is de thema-root voor `notify::dark`; heractivatie presenteert het bestaande venster in plaats van providers en timers te dupliceren. `collector.log` wordt per start afgekapt (0600).
 - `updater.py`: `update_repo()` kiest expliciet `origin` (of de eerste remote) en de huidige branch, zodat `git pull --ff-only` ook zonder upstream-config werkt. Een detached HEAD geeft een vaste veilige fout. Meldingen bevatten geen ruwe git-output, zodat remote-URLs, credentials en lokale paden niet in de UI terechtkomen.
