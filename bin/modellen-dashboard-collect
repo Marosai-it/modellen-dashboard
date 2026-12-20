@@ -2,30 +2,38 @@
 # Collector voor het modellen-dashboard - draait onder de VIBE-python
 # (OIDC-route heeft vibe.core.platform_auth nodig), zelfde patroon als speedcheck4.
 #
-# Gebruik: modellen-dashboard-collect [--state-dir DIR] [--routes catalog,api,oidc] [--refresh-prices]
+# De vibe-python wordt robust gevonden: via PATH (vibe), anders via de bekende
+# uv-tool-locatie (werkt ook vanuit een kale dock-omgeving zonder PATH).
+#
+# Gebruik: modellen-dashboard-collect [--state-dir DIR] [--routes catalog,api,oidc] [--refresh-prices] [--quick]
 set -euo pipefail
 
-# Optioneel: zelfde env-bestand als speedcheck4 (bevat keys; wordt hier alleen gesourced, nooit gelezen/gelekt)
+# Optioneel: zelfde env-bestand als speedcheck4 (bevat keys; wordt hier alleen gesourced, nooit gelogd)
 [ -f "$HOME/.config/mistral/env" ] && . "$HOME/.config/mistral/env"
 export MISTRAL_API_KEY MISTRAL_BUDGET_KEY 2>/dev/null || true
 
 repo="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 
-vibe_bin="$(command -v vibe || true)"
-vibe_python=""
-if [[ -n "$vibe_bin" ]]; then
-  vibe_root="$(dirname "$(dirname "$(readlink -f "$vibe_bin")")")"
-  if [[ -x "$vibe_root/bin/python" ]]; then
-    vibe_python="$vibe_root/bin/python"
+find_vibe_python() {
+  local vibe_bin candidate
+  vibe_bin="$(command -v vibe || true)"
+  if [[ -n "$vibe_bin" ]]; then
+    candidate="$(dirname "$(dirname "$(readlink -f "$vibe_bin")")")/bin/python"
+    [[ -x "$candidate" ]] && { echo "$candidate"; return 0; }
   fi
-fi
-if [[ -z "$vibe_python" ]] && python3 -c 'import vibe' >/dev/null 2>&1; then
-  vibe_python="$(command -v python3)"
-fi
-if [[ -z "$vibe_python" ]]; then
-  echo "Vibe Python niet gevonden" >&2
-  exit 1
-fi
+  # fallback: bekende uv-tool-locatie (dock-omgeving heeft geen PATH naar uv-tools)
+  candidate="$HOME/.local/share/uv/tools/mistral-vibe/bin/python"
+  if [[ -x "$candidate" ]] && "$candidate" -c 'import vibe' >/dev/null 2>&1; then
+    echo "$candidate"; return 0
+  fi
+  # fallback: system python met vibe importeerbaar
+  if python3 -c 'import vibe' >/dev/null 2>&1; then
+    command -v python3; return 0
+  fi
+  return 1
+}
+
+vibe_python="$(find_vibe_python)" || { echo "Vibe Python niet gevonden (PATH en ~/.local/share/uv/tools)" >&2; exit 1; }
 
 # mistral_route.py (OIDC/API routes) + project-src
 export PYTHONPATH="$repo/src:$HOME/.local/lib${PYTHONPATH:+:$PYTHONPATH}"

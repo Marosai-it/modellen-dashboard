@@ -37,13 +37,19 @@ def load_state(state_dir: Path):
 
 
 def run_collector(state_dir: Path) -> None:
-    """Draai de collector op de achtergrond (vibe-python via launcher)."""
+    """Draai de collector op de achtergrond (vibe-python via launcher).
+
+    Output gaat naar state-dir/collector.log (laatste run) — zo zie je in de UI
+    waarom een route down is (bv. OIDC reauthentication_required).
+    """
     if not COLLECT_CMD.exists():
         return
+    state_dir.mkdir(parents=True, exist_ok=True)
+    log = open(state_dir / "collector.log", "ab")  # noqa: SIM115 — leeft tijdens de app
     subprocess.Popen(  # noqa: S603 — eigen launcher, geen user input
         [str(COLLECT_CMD), "--state-dir", str(state_dir)],
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stdout=log,
+        stderr=log,
     )
 
 
@@ -158,9 +164,11 @@ def main(argv: list[str] | None = None) -> int:
             self.events_expander = build_events_expander(events, read_ids, self._on_events_change)
             self.events_expander.set_expanded(was_expanded or unread > 0)
             self.content.prepend(self.events_expander)
-            self.status_label.set_text(
-                f"snapshot {snapshot.ts[:19]} — {len(snapshot.models)} modellen — routes: {snapshot.routes_ok}"
-            )
+            errors = {k: v for k, v in snapshot.routes_error.items() if v}
+            status = f"snapshot {snapshot.ts[:19]} — {len(snapshot.models)} modellen — routes: {snapshot.routes_ok}"
+            if errors:
+                status += "  ⚠ " + "; ".join(f"{k}: {v[:70]}" for k, v in errors.items())
+            self.status_label.set_text(status)
 
         def refresh(self):
             run_collector(self.state_dir)
