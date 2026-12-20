@@ -27,7 +27,7 @@ def ensure_private_dir(path: Path) -> None:
     os.chmod(path, 0o700)
 
 
-def _parse_ts(ts: str) -> datetime | None:
+def parse_ts(ts: str) -> datetime | None:
     try:
         parsed = datetime.fromisoformat(ts)
     except (TypeError, ValueError):
@@ -90,8 +90,11 @@ def diff(old: Snapshot | None, new: Snapshot) -> list[HistoryEvent]:
             if _healthy_both(route):
                 events.append(HistoryEvent(ts=new.ts, route=route, event="model_removed", model=mid, window=window))
         old_price, new_price = old_models[mid].price, new_models[mid].price
-        # alleen een echte wijziging (oud én nieuw bekend) — geen None→waarde ruis
-        if old_price and new_price and old_price != new_price:
+        price_fields = ("input", "output", "cached_input", "currency")
+        old_values = {key: old_price.get(key) for key in price_fields} if old_price else None
+        new_values = {key: new_price.get(key) for key in price_fields} if new_price else None
+        # metadata zoals updated/source is geen prijswijziging; None→waarde geeft geen event
+        if old_values is not None and new_values is not None and old_values != new_values:
             events.append(
                 HistoryEvent(
                     ts=new.ts,
@@ -167,7 +170,7 @@ def load_latest(state_dir: Path) -> Snapshot | None:
 def load_previous(state_dir: Path) -> Snapshot | None:
     """Nieuwste genummerde snapshot ouder dan latest.json, of None."""
     latest = load_latest(state_dir)
-    latest_ts = _parse_ts(latest.ts) if latest else None
+    latest_ts = parse_ts(latest.ts) if latest else None
     if latest_ts is None:
         return None
     candidates: list[tuple[datetime, Snapshot]] = []
@@ -180,7 +183,7 @@ def load_previous(state_dir: Path) -> Snapshot | None:
             snapshot = Snapshot.from_dict(json.loads(path.read_text(encoding="utf-8")))
         except (OSError, ValueError):
             continue
-        ts = _parse_ts(snapshot.ts)
+        ts = parse_ts(snapshot.ts)
         if ts is not None and ts < latest_ts:
             candidates.append((ts, snapshot))
     return max(candidates, key=lambda item: item[0])[1] if candidates else None
@@ -217,7 +220,7 @@ def _prune_snapshots(snap_dir: Path) -> None:
     for path in files:
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
-            ts = _parse_ts(str(raw.get("ts", ""))) if isinstance(raw, dict) else None
+            ts = parse_ts(str(raw.get("ts", ""))) if isinstance(raw, dict) else None
         except (OSError, ValueError):
             ts = None
         dated.append((ts or fallback, path))

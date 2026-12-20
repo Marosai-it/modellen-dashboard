@@ -103,6 +103,18 @@ def test_fmt_event_price_changed_is_leesbaar():
     assert "$0.7 → $0.5" in text and "{" not in text
 
 
+def test_euro_prices_keep_currency_in_rows_and_events():
+    snap = _snapshot()
+    snap.models["mistral-large-4-0"].price = {"input": 0.7, "output": 2.1, "currency": "EUR"}
+    row = build_rows(snap, [])[0]
+    assert row.price_in == "€0.7/Mtok" and row.price_out == "€2.1/Mtok"
+    event = HistoryEvent(
+        ts="2026-12-20T13:49:00+01:00", route="prices", event="price_changed", model="m",
+        detail='{"old":{"input":0.7,"currency":"EUR"},"new":{"input":0.5,"currency":"EUR"}}',
+    )
+    assert "€0.7 → €0.5" in fmt_event(event)
+
+
 def test_fmt_event_normaal():
     from modellen_dashboard.model import HistoryEvent
     ev = HistoryEvent(ts="2026-12-20T13:49:00+01:00", route="api", event="model_new", model="x-1")

@@ -58,10 +58,15 @@ def _capabilities(catalog: dict[str, Any] | None) -> str:
     return ", ".join(parts)
 
 
-def _fmt_price(value: Any) -> str:
+def _currency_symbol(currency: Any) -> str:
+    code = str(currency or "USD").upper()
+    return {"USD": "$", "EUR": "€"}.get(code, f"{code} ")
+
+
+def _fmt_price(value: Any, currency: Any = "USD") -> str:
     if value is None:
         return ""
-    return f"${value:g}/Mtok"
+    return f"{_currency_symbol(currency)}{value:g}/Mtok"
 
 
 def _row_from_info(info: ModelInfo, is_new: bool, removed: bool = False) -> Row:
@@ -79,8 +84,8 @@ def _row_from_info(info: ModelInfo, is_new: bool, removed: bool = False) -> Row:
         context_value=int(ctx) if isinstance(ctx, int) else None,
         capabilities=_capabilities(info.catalog),
         has_catalog=info.catalog is not None,
-        price_in=_fmt_price(price.get("input")),
-        price_out=_fmt_price(price.get("output")),
+        price_in=_fmt_price(price.get("input"), price.get("currency")),
+        price_out=_fmt_price(price.get("output"), price.get("currency")),
         price_in_value=price.get("input") if isinstance(price.get("input"), (int, float)) else None,
         price_out_value=price.get("output") if isinstance(price.get("output"), (int, float)) else None,
         recommended=bool(catalog.get("recommended")),
@@ -131,7 +136,9 @@ def fmt_event(event: HistoryEvent) -> str:
             for field, label in (("input", "in"), ("output", "uit"), ("cached_input", "cache")):
                 o, n = old.get(field), new.get(field)
                 if o != n:
-                    parts.append(f"{label}: ${o} → ${n}")
+                    old_symbol = _currency_symbol(old.get("currency"))
+                    new_symbol = _currency_symbol(new.get("currency"))
+                    parts.append(f"{label}: {old_symbol}{o} → {new_symbol}{n}")
             detail = ", ".join(parts) if parts else "prijs"
         except ValueError:
             pass

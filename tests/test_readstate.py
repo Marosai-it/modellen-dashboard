@@ -63,5 +63,12 @@ def test_inbox_only_unread_newest_first():
     events = _events()  # 3 events, volgorde oud→nieuw in file
     read = {events[0].id}
     unread = inbox(events, read)
-    assert [e.id for e in unread] == [events[2].id, events[1].id] or {e.id for e in unread} == {events[1].id, events[2].id}
+    assert [e.id for e in unread] == [events[2].id, events[1].id]
     assert events[0].id not in {e.id for e in unread}
+
+
+def test_inbox_orders_by_instant_not_offset_text():
+    from modellen_dashboard.readstate import inbox
+    earlier = HistoryEvent(ts="2026-12-20T10:00:00+01:00", route="api", event="model_new", model="a")
+    later = HistoryEvent(ts="2026-12-20T09:30:00+00:00", route="api", event="model_new", model="b")
+    assert [e.model for e in inbox([earlier, later], set())] == ["b", "a"]

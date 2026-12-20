@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.5 Prijzen en events (review 7, 14, 15)** — ✅ 2026-12-20: prijsdiff negeert `updated`/`source`; parser en UI behouden EUR (en weigeren gemengde valuta in één rij); inbox sorteert op geparste tijd newest-first met strikte tests; 65 tests groen.
+
 - [x] **WO-6.4 Collector-locking (review 4)** — ✅ 2026-12-20: volledige collect geserialiseerd met `flock` op `.collect.lock` (0600), inclusief timestamp/fetch/diff/writes; deterministische lock-test en echte twee-route concurrency-test groen; 61 tests totaal.
 
 - [x] **WO-6.3 State-robustheid (review 6, 8, 9, 16-snapshots)** — ✅ 2026-12-20: JSON-vormen gevalideerd voor snapshots/history/read-state/catalogus; `load_previous()` vergelijkt geparste timestamps en werkt met change-only latest; state 0700/0600 geforceerd; snapshots geroteerd op 500; 59 tests groen.

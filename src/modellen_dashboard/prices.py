@@ -10,7 +10,7 @@ import os
 import re
 import tempfile
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
 
@@ -56,9 +56,9 @@ def save(path: Path, models: dict[str, dict[str, Any]], source: str) -> None:
 _PRICE_ROW = re.compile(
     r"(?P<model>[a-z0-9][a-z0-9.\-]*(?:-[a-z0-9.\-]+)*)"  # modelnaam
     r"[\s\S]{0,200}?"
-    r"(?:\$|€)\s*(?P<input>\d+(?:[.,]\d+)?)"          # input per Mtok
+    r"(?P<currency>\$|€)\s*(?P<input>\d+(?:[.,]\d+)?)"  # input per Mtok
     r"[\s\S]{0,120}?"
-    r"(?:\$|€)\s*(?P<output>\d+(?:[.,]\d+)?)",         # output per Mtok
+    r"(?P=currency)\s*(?P<output>\d+(?:[.,]\d+)?)",    # zelfde valuta voor output
     re.IGNORECASE,
 )
 
@@ -81,7 +81,7 @@ def parse_pricing_html(html: str) -> dict[str, dict[str, Any]]:
             "input": float(match.group("input").replace(",", ".")),
             "output": float(match.group("output").replace(",", ".")),
             "cached_input": None,
-            "currency": "USD",
+            "currency": "EUR" if match.group("currency") == "€" else "USD",
             "source": PRICING_URL,
             "updated": now_iso(),
         }

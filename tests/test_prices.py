@@ -24,6 +24,12 @@ def test_parse_pricing_html():
     assert parsed["mistral-large-latest"]["currency"] == "USD"
 
 
+def test_parse_preserves_euro_currency():
+    parsed = prices.parse_pricing_html("<tr><td>mistral-euro-latest</td><td>€ 1,5</td><td>€ 3,0</td></tr>")
+    assert parsed["mistral-euro-latest"]["currency"] == "EUR"
+    assert prices.parse_pricing_html("<tr><td>mistral-euro-latest</td><td>€ 1,5</td><td>$ 3,0</td></tr>") == {}
+
+
 def test_parse_rejects_non_models():
     parsed = prices.parse_pricing_html("hello world $5 and $10 each")
     assert parsed == {}

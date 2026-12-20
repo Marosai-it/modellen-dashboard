@@ -83,6 +83,12 @@ def test_diff_price_changed_structured_detail():
     assert detail == {"old": {"input": 1.0}, "new": {"input": 0.5}}
 
 
+def test_diff_ignores_price_refresh_metadata():
+    old = _snap("t1", {"m": ModelInfo(id="m", routes=["api"], price={"input": 1.0, "output": 2.0, "currency": "USD", "updated": "t1", "source": "a"})})
+    new = _snap("t2", {"m": ModelInfo(id="m", routes=["api"], price={"input": 1.0, "output": 2.0, "currency": "USD", "updated": "t2", "source": "b"})})
+    assert [e for e in diff(old, new) if e.event == "price_changed"] == []
+
+
 def test_first_snapshot_has_no_model_events():
     new = _snap("t1", {"a": ModelInfo(id="a", routes=["api"])})
     assert diff(None, new) == []
