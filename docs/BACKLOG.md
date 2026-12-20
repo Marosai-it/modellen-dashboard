@@ -4,6 +4,10 @@ Last updated: 2026-12-20
 
 Ideeën, nog niet gepland. Prioriteit P0 (risico/nu) → P4 (nice-to-have).
 
+## Publiceren op GitHub
+
+- P2 — **modellen-dashboard publiek op GitHub**: analyse + checklist in docs/PUBLIC_REPO.md. Beslissen + uitvoeren (secrets-guard CI, paden parameteriseren, OIDC-route optioneel, prijs-scraping opt-in, LICENSE/SECURITY/CONTRIBUTING, schone history, remote+push).
+
 ## Events-feature (brainstorm 2026-12-20, nog niets gebouwd)
 
 - P2 — **Gelezen/ongelezen**: stabiel event-ID (hash ts+route+event+model) op HistoryEvent; read-state in `state/read.json`; per-event toggle + "alles selecteren" + "als gelezen markeren"; ongelezen badge in expander-titel; ongelezen vet, gelezen gedimd.
