@@ -52,4 +52,23 @@ Vraag van de mens: modellen-dashboard in een publieke GitHub-repo — handig? Wa
 
 ## Beslissing
 
-⬜ open — mens beslist (zie BACKLOG P2 entry).
+✅ **GO** (mens, 2026-12-20) — WO-5.1 uitgevoerd:
+
+- [x] 1. Secrets-guard in CI (`.github/workflows/ci.yml` + `scripts/check_secrets.py`, tests ervoor)
+- [x] 2. Paden geparameteriseerd (`.desktop.in` + `install.sh` met $HOME; systemd al %h)
+- [x] 3. OIDC-route optioneel: `sources.py` — API-route standalone (stdlib + env key), OIDC degradeert met melding zonder Vibe
+- [x] 4. Prijs-refresh opt-in (`--refresh-prices`), ToS-note in README
+- [x] 5. README EN quickstart + privacy-paragraaf; docs NL gehouden
+- [x] 6. LICENSE (MIT) + SECURITY.md + CONTRIBUTING.md + issue template
+- [x] 7. Schone history: orphan branch `publish` met 1 commit
+- [~] 8. Repo aanmaken (public) + push — de GitHub App-connector mag geen repos aanmaken (403), dus dit doe je zelf:
+
+```bash
+# 1. Maak op github.com/Marosai-it een lege PUBLIC repo 'modellen-dashboard' (Add README UIT)
+# 2. Lokaal:
+cd ~/projects/modellen-dashboard
+git remote add origin https://github.com/Marosai-it/modellen-dashboard.git
+git push -u origin publish:main   # schone history (1 commit) als main
+```
+
+Daarna: description/topics (mistral, gtk4, dashboard), Settings → Actions aan (CI draait).
