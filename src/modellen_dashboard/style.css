@@ -1,0 +1,117 @@
+/* Six tokens: Canvas, Surface, Ink, Primary, Success tint, Attention tint.
+   Canvas is also On primary. Values are explicit for GTK CSS. */
+.dashboard {
+  background-color: #F7F5F2;
+  color: #24211F;
+  padding: 32px;
+}
+.dashboard.dark {
+  background-color: #1C1A19;
+  color: #F5F2EF;
+}
+
+.dashboard .summary-band,
+.dashboard .operation-banner,
+.dashboard .route-status,
+.dashboard .secondary-action,
+.dashboard columnview,
+.dashboard .route-status popover {
+  background-color: #FFFFFF;
+  background-image: none;
+  color: #24211F;
+}
+.dashboard.dark .summary-band,
+.dashboard.dark .operation-banner,
+.dashboard.dark .route-status,
+.dashboard.dark .secondary-action,
+.dashboard.dark columnview,
+.dashboard.dark .route-status popover {
+  background-color: #282523;
+  color: #F5F2EF;
+}
+.dashboard .summary-band,
+.dashboard .operation-banner {
+  padding: 24px;
+  border-radius: 12px;
+}
+.dashboard .route-status,
+.dashboard .secondary-action {
+  border: 0;
+  border-radius: 8px;
+  min-height: 40px;
+  padding: 10px 18px;
+}
+.dashboard .route-status popover .route-detail {
+  color: #24211F;
+  margin: 16px;
+}
+.dashboard.dark .route-status popover .route-detail {
+  color: #F5F2EF;
+}
+
+.dashboard .route-status.status-success,
+.dashboard .route-status.status-carried_success {
+  background-color: #E7F3EB;
+  color: #24211F;
+}
+.dashboard.dark .route-status.status-success,
+.dashboard.dark .route-status.status-carried_success {
+  background-color: #23402E;
+  color: #F5F2EF;
+}
+.dashboard .route-status.status-error,
+.dashboard .route-status.status-carried_error,
+.dashboard .operation-banner.operation-error {
+  background-color: #FBEAE7;
+  color: #24211F;
+}
+.dashboard.dark .route-status.status-error,
+.dashboard.dark .route-status.status-carried_error,
+.dashboard.dark .operation-banner.operation-error {
+  background-color: #4A2D28;
+  color: #F5F2EF;
+}
+
+.dashboard .primary-action {
+  background-color: #9C3D12;
+  background-image: none;
+  color: #F7F5F2;
+  border: 0;
+  border-radius: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+}
+.dashboard.dark .primary-action {
+  background-color: #F2A65A;
+  color: #1C1A19;
+}
+.dashboard .route-status:focus-visible,
+.dashboard .primary-action:focus-visible,
+.dashboard .secondary-action:focus-visible {
+  outline: 2px solid #9C3D12;
+  outline-offset: 2px;
+}
+.dashboard.dark .route-status:focus-visible,
+.dashboard.dark .primary-action:focus-visible,
+.dashboard.dark .secondary-action:focus-visible {
+  outline-color: #F2A65A;
+}
+
+.dashboard columnview row {
+  min-height: 48px;
+}
+.dashboard entry,
+.dashboard checkbutton {
+  min-height: 40px;
+}
+.summary-headline,
+.empty-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+.summary-detail {
+  font-size: 15px;
+}
+.empty-state {
+  padding: 32px;
+}

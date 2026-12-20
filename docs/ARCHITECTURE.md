@@ -14,6 +14,8 @@ src/modellen_dashboard/
 ├── history.py                  snapshot-diff → events (new/removed/price-change)
 ├── model.py                    datamodel: ModelInfo, Snapshot, HistoryEvent
 ├── app.py                      GTK4/Adw UI (system python3) + --dump (headless/CLI)
+├── gtk_view.py                 herbruikbare GTK-componenten en tabellen
+├── style.css                   zes semantische licht/donker-tokens via root-classes
 └── __main__.py                 `python3 -m modellen_dashboard.app`
 data/prices.json                gecachte prijzen (source + last_updated per entry)
 tests/                          pytest: diff/history/prices parsing/snapshot schema
@@ -66,6 +68,7 @@ State-directories worden geforceerd op mode 0700 en state-bestanden op 0600. `lo
 - `collector.collect(state_dir, routes=("catalog","api","oidc")) -> Snapshot`; serialiseert de volledige collect met `flock` op `state-dir/.collect.lock` (0600), inclusief timestamp, fetch, diff en state-writes. `routes_checked` registreert alle geprobeerde routes inclusief fouten. `routes_with_prior_data` bevat alleen eerdere model-routecombinaties en statuskeys die daadwerkelijk in de nieuwe snapshot zichtbaar blijven; succesvolle vervangingen en overschreven status-only routes tellen niet mee. Vóór een snapshot-write valideert de collector de history met `validate_history_for_append()`, zodat corrupte history niet eerst latest bijwerkt en een retry het event opnieuw kan loggen. `sources.py` verwerpt misvormde payloads en ongeldige model-entries; een echte lege `data`/`models`-lijst blijft een succesvolle, autoritatieve meting.
 - `history.diff(old: Snapshot, new: Snapshot) -> list[HistoryEvent]`
 - `view.build_snapshot_summary(snapshot, busy_routes=()) -> SnapshotSummary | None`: pure presentatie-logica voor actualiteit, modelltelling en route-statussen zonder ruwe dictionaries. Onderscheidt volledige versus gedeeltelijke/legacy runs en attempted/carried/onbekende routes. `collector_failure_message()` en `collector_unavailable_message()` gebruiken dezelfde tri-state voor weergavegegevens; `dump_text()` gebruikt deze samenvatting in plaats van ruwe `routes_ok`.
+- `gtk_view.py`: `SnapshotSummary`, `RouteStatusButton`, `OperationBanner` en `EmptyState` presenteren die pure modellen met toegankelijke labels, toetsenbordbediende detail-popovers en expliciete busy/error-vlaggen. `RouteStatusButton.close_popover()` ruimt popovers deterministisch op vóór vervanging. `DataTable` onderscheidt geen data van een leeg filterresultaat via zowel store- als sort-model-`items-changed`. `style.css` definieert Canvas, Surface, Ink, Primary, Success tint en Attention tint expliciet voor root `.dashboard` en `.dashboard.dark`; Canvas is ook On primary. De app koppelt deze root-class in WO-6.21 aan `notify::dark`.
 - `prices.load(path) -> dict[str, PriceEntry]`; `prices.refresh(path, fetcher=...) -> bool`. Parser en loader valideren valuta en numerieke velden; een rij mag geen valutasymbolen uit een buurrij overnemen. Prijsdiffs vergelijken alleen `input`/`output`/`cached_input`/genormaliseerde `currency`, met ontbrekende valuta als USD en zonder events voor None→waarde.
 - CLI-contract collector: exit 0 bij succes (ook als een route faalt — dan `routes_ok[route]=false` + event `route_down`), exit 1 bij totale failure. Output: JSON summary op stdout.
 

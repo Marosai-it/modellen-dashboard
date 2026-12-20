@@ -2,7 +2,7 @@
 
 Laatste update: 2026-12-20
 
-**Status: voorstel na tweede designreview — niet geïmplementeerd.**
+**Status: goedgekeurd eerste increment — WO-6.19 en WO-6.20 geïmplementeerd; app-integratie (WO-6.21) volgt.**
 
 ## Uitgangspunt
 

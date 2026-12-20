@@ -3,10 +3,14 @@ alleen app.py importeert dit (binnen main(), ná gi.require_version).
 
 Componenten:
 - RowObject: GObject wrapper rond view.Row (voor ListStore/sorters)
-- ModelTable: zoekveld + capability-dropdown + sorteerbare ColumnView (één per route-frame)
+- SnapshotSummary/RouteStatusButton: statusband met toegankelijke detail-popovers
+- OperationBanner/EmptyState: afzonderlijke operatie- en leegstaatmeldingen
+- ModelTable: zoekveld + capability-checkboxes + sorteerbare ColumnView
 - build_events_expander: Adw.ExpanderRow met gekleurde event-labels
 """
 from __future__ import annotations
+
+from collections.abc import Callable, Collection
 
 import gi
 
@@ -16,7 +20,8 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GObject, Gtk, Pango  # noqa: E402
 
 from .model import HistoryEvent  # noqa: E402
-from .view import CAP_KEYS, Row, fmt_event, row_matches  # noqa: E402
+from .view import CAP_KEYS, Row, RouteStatus, fmt_event, row_matches  # noqa: E402
+from .view import SnapshotSummary as SnapshotSummaryModel  # noqa: E402
 
 
 class HistoryView(Gtk.ScrolledWindow):
@@ -58,6 +63,182 @@ EVENT_CSS = {
 }
 
 
+class RouteStatusButton(Gtk.Button):
+    """Readable route state with details available by keyboard or pointer."""
+
+    def __init__(self, status: RouteStatus):
+        super().__init__()
+        self.status = status
+        self.add_css_class("route-status")
+        self.add_css_class(f"status-{status.kind}")
+        self.set_tooltip_text(status.detail)
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        box.set_halign(Gtk.Align.CENTER)
+        if status.kind == "busy":
+            indicator = Gtk.Spinner()
+            indicator.start()
+        else:
+            icon_name = {
+                "success": "emblem-ok-symbolic",
+                "carried_success": "emblem-ok-symbolic",
+                "error": "dialog-warning-symbolic",
+                "carried_error": "dialog-warning-symbolic",
+            }.get(status.kind, "dialog-information-symbolic")
+            indicator = Gtk.Image.new_from_icon_name(icon_name)
+        label = Gtk.Label.new(status.label)
+        box.append(indicator)
+        box.append(label)
+        self.set_child(box)
+        accessible_label = f"{status.label}. {status.detail}"
+        self.update_property([Gtk.AccessibleProperty.LABEL], [accessible_label])
+        self._popover: Gtk.Popover | None = Gtk.Popover()
+        self._popover.set_parent(self)
+        detail = Gtk.Label.new(status.detail)
+        detail.set_wrap(True)
+        detail.set_max_width_chars(42)
+        detail.set_xalign(0)
+        detail.add_css_class("route-detail")
+        self._popover.set_child(detail)
+        self.connect("clicked", RouteStatusButton._show_detail)
+
+    def _show_detail(self) -> None:
+        if self._popover is not None:
+            self._popover.popup()
+
+    def close_popover(self) -> None:
+        if self._popover is not None:
+            self._popover.popdown()
+            self._popover.unparent()
+            self._popover = None
+
+    def do_dispose(self) -> None:
+        self.close_popover()
+
+
+class SnapshotSummary(Gtk.Box):
+    """Summary band; route details stay one keyboard action away."""
+
+    def __init__(self):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        self.add_css_class("summary-band")
+        self.headline = Gtk.Label.new("")
+        self.headline.set_xalign(0)
+        self.headline.set_wrap(True)
+        self.headline.add_css_class("summary-headline")
+        self.detail = Gtk.Label.new("")
+        self.detail.set_xalign(0)
+        self.detail.set_wrap(True)
+        self.detail.add_css_class("summary-detail")
+        self.routes_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        self.routes_box.set_homogeneous(True)
+        self.append(self.headline)
+        self.append(self.detail)
+        self.append(self.routes_box)
+        self._route_buttons: list[RouteStatusButton] = []
+        self.set_visible(False)
+
+    def set_summary(self, summary: SnapshotSummaryModel | None) -> None:
+        self.set_visible(summary is not None)
+        if summary is None:
+            return
+        self.headline.set_text(summary.headline)
+        self.headline.set_tooltip_text(summary.timestamp_detail)
+        self.detail.set_text(summary.detail)
+        self.detail.set_visible(bool(summary.detail))
+        for button in self._route_buttons:
+            button.close_popover()
+            self.routes_box.remove(button)
+        self._route_buttons = []
+        for status in summary.routes:
+            button = RouteStatusButton(status)
+            button.set_hexpand(True)
+            self.routes_box.append(button)
+            self._route_buttons.append(button)
+
+
+class OperationBanner(Gtk.Box):
+    """Collector state kept separate from the data summary."""
+
+    def __init__(self):
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        self.add_css_class("operation-banner")
+        self._icon = Gtk.Image.new_from_icon_name("dialog-information-symbolic")
+        self._spinner = Gtk.Spinner()
+        self._label = Gtk.Label.new("")
+        self._label.set_xalign(0)
+        self._label.set_wrap(True)
+        self._label.set_hexpand(True)
+        self.append(self._icon)
+        self.append(self._spinner)
+        self.append(self._label)
+        self.set_visible(False)
+
+    def set_messages(self, messages: Collection[str], *, busy: bool = False, error: bool = False) -> None:
+        visible_messages = [message for message in messages if message]
+        self.set_visible(bool(visible_messages))
+        if not visible_messages:
+            self._spinner.stop()
+            return
+        kind = "error" if error else "busy" if busy else "info"
+        for name in ("info", "busy", "error"):
+            self.remove_css_class(f"operation-{name}")
+        self.add_css_class(f"operation-{kind}")
+        self._icon.set_visible(not busy or error)
+        self._spinner.set_visible(busy)
+        if busy:
+            self._spinner.start()
+        else:
+            self._spinner.stop()
+        self._icon.set_from_icon_name(
+            "dialog-warning-symbolic" if error else "dialog-information-symbolic"
+        )
+        text = "  |  ".join(visible_messages)
+        self._label.set_text(text)
+        self.set_tooltip_text(text)
+
+
+class EmptyState(Gtk.Box):
+    """Plain empty-state copy with an optional direct next action."""
+
+    def __init__(
+        self, title: str = "", detail: str = "", action_label: str | None = None,
+        on_action: Callable[[], None] | None = None,
+    ):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        self.add_css_class("empty-state")
+        self.set_halign(Gtk.Align.CENTER)
+        self.set_valign(Gtk.Align.CENTER)
+        icon = Gtk.Image.new_from_icon_name("dialog-information-symbolic")
+        icon.set_pixel_size(48)
+        self._title = Gtk.Label.new(title)
+        self._title.set_wrap(True)
+        self._title.set_justify(Gtk.Justification.CENTER)
+        self._title.add_css_class("empty-title")
+        self._detail = Gtk.Label.new(detail)
+        self._detail.set_wrap(True)
+        self._detail.set_justify(Gtk.Justification.CENTER)
+        self._detail.add_css_class("summary-detail")
+        self.append(icon)
+        self.append(self._title)
+        self.append(self._detail)
+        self._action: Gtk.Button | None = None
+        if action_label is not None and on_action is not None:
+            self._action = Gtk.Button.new_with_label(action_label)
+            self._action.add_css_class("secondary-action")
+            self._action.set_halign(Gtk.Align.CENTER)
+            self._action.connect("clicked", lambda _button: on_action())
+            self.append(self._action)
+
+    def set_state(self, title: str, detail: str) -> None:
+        self._title.set_text(title)
+        self._detail.set_text(detail)
+        self.set_tooltip_text(detail)
+
+    def set_action_visible(self, visible: bool) -> None:
+        if self._action is not None:
+            self._action.set_visible(visible)
+
+
 class RowObject(GObject.Object):
     """ListStore-item; sorters lezen .row."""
 
@@ -94,7 +275,7 @@ class DataTable(Gtk.Box):
     FIRST_SORT_COLUMN = "Model"
 
     def __init__(self, with_filter: bool = False):
-        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=16)
 
         self.store = Gio.ListStore.new(RowObject)  # Gio.ListStore! (Gtk.ListStore faalt de Gio.ListModel-check)
         self.filter = Gtk.CustomFilter.new(lambda item, _ud=None: self._predicate(item))
@@ -105,7 +286,7 @@ class DataTable(Gtk.Box):
         self.sort_model.set_model(self.filter_model)
 
         if with_filter:
-            toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
             self.search = Gtk.SearchEntry()
             self.search.set_placeholder_text("filter op modelnaam…")
             self.search.set_hexpand(True)
@@ -142,7 +323,44 @@ class DataTable(Gtk.Box):
         scroll = Gtk.ScrolledWindow()
         scroll.set_child(self.column_view)
         scroll.set_vexpand(True)
+        self._scroll = scroll
         self.append(scroll)
+        self.empty_state: EmptyState | None = None
+        if with_filter:
+            self.empty_state = EmptyState(action_label="Filters wissen", on_action=self._clear_filters)
+            self.append(self.empty_state)
+            self.store.connect("items-changed", self._on_items_changed)
+            self.sort_model.connect("items-changed", self._on_items_changed)
+            self._on_items_changed()
+
+    def _clear_filters(self) -> None:
+        self.search.set_text("")
+        for button in self.cap_checks.values():
+            button.set_active(False)
+        self.filter.changed(Gtk.FilterChange.DIFFERENT)
+
+    def _on_items_changed(self, *_args) -> None:
+        if self.empty_state is None:
+            return
+        visible_rows = self.sort_model.get_n_items()
+        total_rows = self.store.get_n_items()
+        is_empty = visible_rows == 0
+        self._scroll.set_visible(not is_empty)
+        self.empty_state.set_visible(is_empty)
+        if not is_empty:
+            return
+        if total_rows == 0:
+            self.empty_state.set_state(
+                "Geen modellen in deze weergave.",
+                "Kies Verversen om de gegevens opnieuw op te halen.",
+            )
+            self.empty_state.set_action_visible(False)
+        else:
+            self.empty_state.set_state(
+                "Geen modellen passen bij deze filters.",
+                "Kies ‘Filters wissen’ om weer alle modellen te tonen.",
+            )
+            self.empty_state.set_action_visible(True)
 
     def _predicate(self, item: RowObject) -> bool:
         if self.search is None:

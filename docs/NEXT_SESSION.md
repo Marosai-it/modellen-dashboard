@@ -4,6 +4,10 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [ ] **WO-6.21 App-integratie** — integreer de samenvatting- en operatieband, echte Alle-routes-pagina als standaard, primaire Verversen-actie met busy/disabled-spinner, secundaire Update met bevestiging, notify::dark-koppeling en niet-automatisch-openende events; ongelezen-telling uit `all_events`.
+
+- [x] **WO-6.20 GTK-componenten en thema’s** — ✅ 2026-12-20: SnapshotSummary, RouteStatusButton, OperationBanner en EmptyState plus zes expliciete licht/donker-tokens en controlled widget-tests. Deterministische popover-cleanup, store- én sort-model-lege-staten en popover-Surface/Ink zijn na een blokkerende review gerepareerd en opnieuw geverifieerd; onafhankelijke follow-up: AKKOORD. 121 tests groen, secret-scan schoon. De feitelijke `notify::dark`-koppeling en app-integratie zitten in WO-6.21.
+
 - [x] **WO-6.19 Schema en statusformattering** — ✅ 2026-12-20: schema v3 met `SUPPORTED_SNAPSHOT_VERSIONS=(1,2,3)`, `routes_checked` en `routes_with_prior_data` geïmplementeerd. Legacy v1/v2 migreert naar `None`; de collector registreert attempted routes en alleen daadwerkelijk meegedragen prior data/status. Pure `build_snapshot_summary()`, route-statussen en collector-foutcopy onderscheidt volledige/gedeeltelijke/legacy runs en attempted/carried/onbekende statussen zonder ruwe dictionaries. Schema-builder: 44 gerichte tests; gecombineerde suite: 116 tests groen.
 
 - [x] **WO-6.18 Documentatie en designreview** — ✅ 2026-12-20: BACKLOG, ROADMAP, INDEX en slotblok zijn actuele gemaakt met de door de gebruiker bevestigde CI en visuele check. Een gespecialiseerde design-agent leverde een read-only GTK-voorstel; na meerdere correctierondes op statuslogica, legacy-migratie, data-bestaan, dark mode en tokencontracten meldt de reviewer geen resterende correctness- of accessibility-blokkades. `docs/DESIGN_REVIEW.md` bevat het voorstel en de beslispunten; geen UI-code gewijzigd.
@@ -62,10 +66,10 @@ Last updated: 2026-12-20
 ## Slotblok (documentatie- en designreview)
 
 - Datum: 2026-12-20
-- Waar gebleven: main bevat WO-6.1 t/m WO-6.19. Alle 18 oorspronkelijke reviewbevindingen en de vervolgbevindingen uit twee onafhankelijke reviews zijn aangepakt; de laatste gerichte reviews melden geen blokkades. WO-6.18 ruimt de documentatie op en laat de header en visuele hiërarchie opnieuw ontwerpen; ook de designreview meldt geen resterende blokkades, maar implementatie wacht op jouw keuze.
-- Verificatie: 116 tests groen na schema v3 en pure statusformattering; secret-scan schoon; bash-syntax, headless dump en GTK/status-smoke groen. Native desktop/systemd-validatie en een transient execution-test met een literal-dollarpad zijn ook groen. De nieuwste CI-run en de visuele desktopcheck zijn door de gebruiker bevestigd.
+- Waar gebleven: main bevat WO-6.1 t/m WO-6.20. Alle 18 oorspronkelijke reviewbevindingen en de vervolgbevindingen uit twee onafhankelijke reviews zijn aangepakt. De goedgekeurde designincrement is gestart: schema v3, pure statusformattering en de GTK-componenten/thema’s zijn klaar; de app-integratie is de volgende work order.
+- Verificatie: 121 tests groen; secret-scan schoon; gezamenlijke GTK-smoke in licht en donker zonder GTK-warnings. De onafhankelijke WO-6.20-review vond drie concrete issues; de follow-up bevestigt dat alle drie zijn opgelost en meldt geen nieuwe blocker/major. Eerdere native desktop/systemd-validatie en de door de gebruiker bevestigde CI- en visuele checks blijven groen.
 - De identiteitsrebase is voltooid. De tree was identiek aan pre-rebase `a966d0d` en alle commits gebruiken nu de geconfigureerde Git-identiteit. De backup blijft lokaal bewaard.
-- Pushstatus: code- en CI-wijzigingen tot en met `08a0195` staan op origin/main. Deze documentatie- en designupdate is nog lokaal tot aparte push-goedkeuring. Live Mistral/OIDC en de live pricing-pagina zijn niet opnieuw getest.
-- Bekend/volgende: de ruwe `snapshot`/`routes_ok`-tekst in de header is te technisch. Het designvoorstel komt in `docs/DESIGN_REVIEW.md`; implementatie gebeurt pas na akkoord. De titel van 'Laatste events' toont nog "(van 50)" (BACKLOG P4).
-- Volgende sessie: bouw de GTK-componenten en integreer ze in app.py volgens het goedgekeurde designvoorstel; daarna BACKLOG: budget-tile (P2), speedcheck (P2), prijs-geschiedenis (P3), timeline (P3).
+- Pushstatus: code- en CI-wijzigingen tot en met `08a0195` staan op origin/main. De lokale commits voor documentatie/design (WO-6.18), schema/status (WO-6.19) en GTK-componenten (WO-6.20) wachten op aparte push-goedkeuring. Live Mistral/OIDC en de live pricing-pagina zijn niet opnieuw getest.
+- Bekend/volgende: de ruwe `snapshot`/`routes_ok`-tekst staat nog in de header totdat WO-6.21 de nieuwe componenten integreert. De titel van 'Laatste events' toont nog "(van 50)" (BACKLOG P4).
+- Volgende sessie: voer WO-6.21 app-integratie uit volgens het goedgekeurde designvoorstel; daarna BACKLOG: budget-tile (P2), speedcheck (P2), prijs-geschiedenis (P3), timeline (P3).
 - Blokkades: geen.
