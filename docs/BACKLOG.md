@@ -7,7 +7,7 @@ Open ideeën staan bovenaan, afgeronde onderdelen onderaan. Prioriteit loopt van
 | ID | Idee | Prioriteit | Status |
 |---|---|---|---|
 | MD-001 | **Budgetoverzicht**: toon resterend budget, reset en PAYG-status voor API en Vibe via een read-only billing-bron. Gebruik gewhitelist en gevalideerde lokale JSON-state buiten de repo; geen raw responses, credentials of echte bedragen in git, CI of testfixtures. Refresh handmatig of laag-frequent, niet in de quick poll. | P2 | 🔲 Implementatie open — design WO-6.31 |
-| MD-002 | **Speedcheck-koppeling**: knop "speedcheck" die `speedcheck4` draait voor het geselecteerde model en de latency in de tabel zet (cache in state-dir). | P2 | 🔲 Open |
+| MD-002 | **Latency-historie**: toon handmatig gemeten latency per model en route uit gewhitelist lokale JSON-state buiten de repo. De publieke app blijft GET-only en voert geen benchmark of private helper uit. Toon metric scope, timestamp, of tokenaantallen geschat zijn en verouderde data; geen raw logs of credentials. | P2 | 🔲 Import open — design WO-6.32 |
 | MD-003 | **Prijs-geschiedenis per model**: `price_changed` events omzetten naar prijs over tijd (grafiek). Ontwerp: kleine werkelijke-prijs-stapgrafieken per model met tekstuele deltas en expliciete datagrenzen; archief en een observatie-log zijn vervolgscope. | P3 | 🟡 Basis in WO-6.28; archief open |
 | MD-004 | **Route-uptime**: beschikbaarheid per route berekenen uit `route_down`/`route_up` events. | P3 | 🔲 Open |
 | MD-005 | **Timeline-overzicht**: events per week/maand in een grafiek (`Gtk.DrawingArea`), met filter op type/route en zoekveld in events. | P3 | 🔲 Open |
