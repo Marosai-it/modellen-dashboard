@@ -155,3 +155,48 @@ def test_price_none_to_value_is_no_event(tmp_path: Path):
     old = Snapshot(ts="t1", models={"m": ModelInfo(id="m", routes=["api"], price=None)})
     new = Snapshot(ts="t2", models={"m": ModelInfo(id="m", routes=["api"], price={"input": 1.0})})
     assert [e for e in diff(old, new) if e.event == "price_changed"] == []
+
+
+def test_successful_poll_removes_disappeared_model(tmp_path: Path, monkeypatch):
+    ids = ["m"]
+    monkeypatch.setattr(sources, "api_models", lambda: (ids, ""))
+    collector.collect(tmp_path, routes=("api",), prices_path=None, now="t1")
+    ids.clear()
+    snap, events = collector.collect(tmp_path, routes=("api",), prices_path=None, now="t2")
+    assert snap.models == {}
+    assert [(e.event, e.route, e.model) for e in events] == [("model_removed", "api", "m")]
+
+
+def test_route_removal_keeps_model_on_other_route(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(sources, "api_models", lambda: (["m"], ""))
+    monkeypatch.setattr(sources, "oidc_models", lambda: (["m"], ""))
+    collector.collect(tmp_path, routes=("api", "oidc"), prices_path=None, now="t1")
+    monkeypatch.setattr(sources, "api_models", lambda: ([], ""))
+    snap, events = collector.collect(tmp_path, routes=("api", "oidc"), prices_path=None, now="t2")
+    assert snap.models["m"].routes == ["oidc"]
+    assert [(e.event, e.route) for e in events] == [("model_removed", "api")]
+
+
+def test_failed_route_preserves_models_and_catalog_metadata(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(sources, "catalog_entries", lambda: _fake_catalog())
+    monkeypatch.setattr(sources, "api_models", lambda: (["mistral-large-4-0"], ""))
+    routes = ("catalog", "api")
+    first, _ = collector.collect(tmp_path, routes=routes, prices_path=None, now="t1")
+    monkeypatch.setattr(sources, "catalog_entries", lambda: ({}, "corrupt cache"))
+    snap, events = collector.collect(tmp_path, routes=routes, prices_path=None, now="t2")
+    info = snap.models["mistral-large-4-0"]
+    assert info.routes == ["api", "catalog"]
+    assert info.catalog == first.models["mistral-large-4-0"].catalog
+    assert snap.routes_ok["catalog"] is False
+    assert not any(e.event == "model_removed" for e in events)
+
+
+def test_main_total_route_failure_exits_1_but_partial_failure_exits_0(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.setattr(sources, "api_models", lambda: ([], "api down"))
+    monkeypatch.setattr(sources, "oidc_models", lambda: (["m"], ""))
+    assert collector.main(["--state-dir", str(tmp_path), "--quick"]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    monkeypatch.setattr(sources, "oidc_models", lambda: ([], "oidc down"))
+    assert collector.main(["--state-dir", str(tmp_path), "--quick"]) == 1
+    out = json.loads(capsys.readouterr().out)
+    assert out["ok"] is False and out["routes_ok"] == {"api": False, "oidc": False}

@@ -78,6 +78,12 @@ def collect(
     for route, (ids, error) in route_models.items():
         routes_ok[route] = not error
         routes_error[route] = error
+        if error:
+            continue  # een mislukte route is niet autoritatief; bewaar vorige data
+        current = set(ids)
+        for mid, info in seen.items():
+            if mid not in current and route in info.routes:
+                info.routes.remove(route)
         for mid in ids:
             info = seen.setdefault(mid, ModelInfo(id=mid))
             if route not in info.routes:
@@ -91,8 +97,9 @@ def collect(
             else:
                 info.first_seen = ts
             info.last_seen = ts
+    seen = {mid: info for mid, info in seen.items() if info.routes}
     for mid, info in seen.items():
-        if "catalog" in routes:  # alleen verversen als de catalogus-route meedraait
+        if "catalog" in routes and not catalog_error:  # bij outage vorige metadata behouden
             info.catalog = catalog.get(mid)
         if prices_path is not None:
             info.price = price_table.get(mid)
@@ -145,8 +152,9 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}))
         return 1
 
+    ok = any(snapshot.routes_ok.get(route, False) for route in routes)
     summary = {
-        "ok": True,
+        "ok": ok,
         "ts": snapshot.ts,
         "models": len(snapshot.models),
         "routes_ok": snapshot.routes_ok,
@@ -154,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
         "events": [e.to_dict() for e in events],
     }
     print(json.dumps(summary, ensure_ascii=False))
-    return 0
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
