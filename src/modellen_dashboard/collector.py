@@ -137,12 +137,28 @@ def _collect_unlocked(
                         break
         info.routes.sort()
 
+    attempted_routes = set(route_models)
+    failed_routes = {route for route, (_ids, error) in route_models.items() if error}
+    previous_status_routes = set(previous.routes_ok) | set(previous.routes_error) if previous else set()
+    current_status_routes = set(routes_ok) | set(routes_error)
+    carried_status_routes = (previous_status_routes - attempted_routes) & current_status_routes
+    carried_model_routes: set[str] = set()
+    if previous is not None:
+        for mid, old_info in previous.models.items():
+            new_info = seen.get(mid)
+            if new_info is None:
+                continue
+            retained = set(old_info.routes) & set(new_info.routes)
+            carried_model_routes |= (retained - attempted_routes) | (retained & failed_routes)
+
     snapshot = Snapshot(
         ts=ts,
         prev_ts=previous.ts if previous else "",
         models=seen,
         routes_ok=routes_ok,
         routes_error=routes_error,
+        routes_checked=sorted(route_models),
+        routes_with_prior_data=sorted(carried_model_routes | carried_status_routes),
     )
     events = diff(previous, snapshot) + price_events
     # change-only: snapshot-bestand alleen bij events, eerste run of dag-heartbeat; latest.json altijd

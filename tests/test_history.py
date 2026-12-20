@@ -114,33 +114,53 @@ def test_event_id_stable_and_distinct():
     assert a.id != c.id
 
 
-def test_snapshot_v1_migrates_to_v2(tmp_path: Path):
-    v1 = {
-        "version": 1,
+@pytest.mark.parametrize("version", [1, 2])
+def test_snapshot_legacy_versions_migrate_to_v3(tmp_path: Path, version: int):
+    legacy = {
+        "version": version,
         "ts": "2026-12-20T10:00:00+00:00",
         "models": {"m": {"id": "m", "routes": ["api"], "first_seen": "x", "last_seen": "y", "catalog": None, "price": None}},
         "routes_ok": {"api": True},
         "routes_error": {},
     }
     path = tmp_path / "latest.json"
-    path.write_text(json.dumps(v1))
+    path.write_text(json.dumps(legacy))
     snap = load_latest(tmp_path)
-    assert snap is not None and snap.version == 2
+    assert snap is not None and snap.version == 3
     assert snap.prev_ts == ""
     assert snap.models["m"].route_first_seen == {}
+    assert snap.routes_checked is None
+    assert snap.routes_with_prior_data is None
 
 
 def test_save_and_load_snapshot_roundtrip(tmp_path: Path):
     snap = _snap("2026-12-20T10:00:00.000000+00:00", {"m": ModelInfo(id="m", routes=["api", "oidc"], first_seen="x")})
+    snap.routes_checked = ["oidc", "api"]
+    snap.routes_with_prior_data = ["oidc", "api"]
     save_snapshot(tmp_path, snap)
     loaded = load_latest(tmp_path)
     assert loaded is not None and loaded.models["m"].routes == ["api", "oidc"]
+    assert loaded.version == 3
+    assert loaded.routes_checked == ["api", "oidc"]
+    assert loaded.routes_with_prior_data == ["api", "oidc"]
+    raw = json.loads((tmp_path / "latest.json").read_text(encoding="utf-8"))
+    assert raw["routes_checked"] == ["api", "oidc"]
+    assert raw["routes_with_prior_data"] == ["api", "oidc"]
     assert (tmp_path / "snapshots").is_dir()
     # change-only: write_file=False → geen nieuw bestand
     snap2 = _snap("2026-12-20T10:00:30.000000+00:00", {"m": ModelInfo(id="m", routes=["api"])})
     assert save_snapshot(tmp_path, snap2, write_file=False) is None
     assert len(list((tmp_path / "snapshots").glob("*.json"))) == 1
     assert load_latest(tmp_path).ts == snap2.ts  # latest.json wel bijgewerkt
+    raw = json.loads((tmp_path / "latest.json").read_text(encoding="utf-8"))
+    assert raw["routes_checked"] is None and raw["routes_with_prior_data"] is None
+
+
+@pytest.mark.parametrize("field", ["routes_checked", "routes_with_prior_data"])
+@pytest.mark.parametrize("value", ["api", ["api", 1], 42])
+def test_snapshot_v3_validates_route_tracking_lists(field: str, value):
+    with pytest.raises(ValueError, match=field):
+        Snapshot.from_dict({"version": 3, field: value})
 
 
 def test_load_previous_returns_second_newest(tmp_path: Path):

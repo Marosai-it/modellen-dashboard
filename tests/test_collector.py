@@ -40,8 +40,10 @@ def test_collect_builds_snapshot_and_history(tmp_path: Path, monkeypatch):
 
     snap, events = collector.collect(tmp_path, prices_path=prices, now="2026-12-20T10:00:00.000000+00:00")
 
-    assert snap.version == 2
+    assert snap.version == 3
     assert snap.routes_ok == {"catalog": True, "api": True, "oidc": True}
+    assert snap.routes_checked == ["api", "catalog", "oidc"]
+    assert snap.routes_with_prior_data == []
     assert set(snap.models) == {"mistral-large-4-0", "mistral-large-latest"}
     large = snap.models["mistral-large-4-0"]
     assert large.routes == ["api", "catalog", "oidc"]
@@ -113,6 +115,8 @@ def test_collect_catalog_error_marks_route_down(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(sources, "oidc_models", lambda: (["mistral-large-4-0"], ""))
     snap, events = collector.collect(tmp_path, now="t1")
     assert snap.routes_ok["catalog"] is False
+    assert snap.routes_checked == ["api", "catalog", "oidc"]  # inclusief mislukte poging
+    assert snap.routes_with_prior_data == []
     assert "corrupt cache" in snap.routes_error["catalog"]
     assert any(e.event == "route_down" and e.route == "catalog" for e in events) is False  # eerste run: geen route-event
 
@@ -152,6 +156,8 @@ def test_quick_run_keeps_catalog_models_no_flap(tmp_path: Path, monkeypatch):
     assert "mistral-large-4-0" in snap2.models
     assert snap2.models["mistral-large-4-0"].catalog is not None  # meegenomen uit vorige
     assert snap2.routes_ok.get("catalog") is True
+    assert snap2.routes_checked == ["api", "oidc"]
+    assert snap2.routes_with_prior_data == ["catalog"]
     assert not any(e.event in ("model_removed", "model_new") for e in events)
 
 
@@ -170,7 +176,34 @@ def test_successful_poll_removes_disappeared_model(tmp_path: Path, monkeypatch):
     ids.clear()
     snap, events = collector.collect(tmp_path, routes=("api",), prices_path=None, now="t2")
     assert snap.models == {}
+    assert snap.routes_checked == ["api"]
+    assert snap.routes_with_prior_data == []
     assert [(e.event, e.route, e.model) for e in events] == [("model_removed", "api", "m")]
+
+
+def test_attempted_status_only_route_overwrites_prior_status(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(sources, "api_models", lambda: ([], ""))
+    collector.collect(tmp_path, routes=("api",), prices_path=None, now="t1")
+    monkeypatch.setattr(sources, "api_models", lambda: ([], "api down"))
+
+    snap, _ = collector.collect(tmp_path, routes=("api",), prices_path=None, now="t2")
+
+    assert snap.models == {}
+    assert snap.routes_ok == {"api": False}
+    assert snap.routes_checked == ["api"]
+    assert snap.routes_with_prior_data == []
+
+
+def test_unrequested_status_only_route_is_carried_prior_data(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(sources, "api_models", lambda: ([], ""))
+    collector.collect(tmp_path, routes=("api",), prices_path=None, now="t1")
+
+    snap, _ = collector.collect(tmp_path, routes=(), prices_path=None, now="t2")
+
+    assert snap.models == {}
+    assert snap.routes_ok == {"api": True}
+    assert snap.routes_checked == []
+    assert snap.routes_with_prior_data == ["api"]
 
 
 def test_route_removal_keeps_model_on_other_route(tmp_path: Path, monkeypatch):
@@ -194,6 +227,8 @@ def test_failed_route_preserves_models_and_catalog_metadata(tmp_path: Path, monk
     assert info.routes == ["api", "catalog"]
     assert info.catalog == first.models["mistral-large-4-0"].catalog
     assert snap.routes_ok["catalog"] is False
+    assert snap.routes_checked == ["api", "catalog"]
+    assert snap.routes_with_prior_data == ["catalog"]
     assert not any(e.event == "model_removed" for e in events)
 
 

@@ -2,9 +2,10 @@
 
 Contracten staan in docs/ARCHITECTURE.md — bij wijziging dit bestand én die doc mee updaten.
 
+Schema v3: daadwerkelijk gecontroleerde routes en meegedragen eerdere routegegevens.
 Schema v2 (2026-12-20, na nano-review): per-route first_seen (route_first_seen),
 detectie-venster (Snapshot.prev_ts, HistoryEvent.window), stabiel event-ID.
-v1-snapshots worden gracieus gemigreerd bij het laden.
+v1/v2-snapshots worden gracieus gemigreerd bij het laden.
 """
 from __future__ import annotations
 
@@ -12,7 +13,8 @@ import hashlib
 from dataclasses import dataclass, field
 from typing import Any
 
-SNAPSHOT_VERSION = 2
+SNAPSHOT_VERSION = 3
+SUPPORTED_SNAPSHOT_VERSIONS = (1, 2, 3)
 
 
 def event_id(ts: str, route: str, event: str, model: str) -> str:
@@ -98,10 +100,12 @@ class Snapshot:
 
     version: int = SNAPSHOT_VERSION
     ts: str = ""
-    prev_ts: str = ""  # v2: ts van vorige snapshot (detectie-venster)
+    prev_ts: str = ""  # ts van vorige snapshot (detectievenster)
     models: dict[str, ModelInfo] = field(default_factory=dict)
     routes_ok: dict[str, bool] = field(default_factory=dict)
     routes_error: dict[str, str] = field(default_factory=dict)
+    routes_checked: list[str] | None = None  # v3: routes attempted in this collect
+    routes_with_prior_data: list[str] | None = None  # v3: retained prior model/status data
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -111,6 +115,10 @@ class Snapshot:
             "models": {mid: m.to_dict() for mid, m in sorted(self.models.items())},
             "routes_ok": self.routes_ok,
             "routes_error": self.routes_error,
+            "routes_checked": sorted(self.routes_checked) if self.routes_checked is not None else None,
+            "routes_with_prior_data": (
+                sorted(self.routes_with_prior_data) if self.routes_with_prior_data is not None else None
+            ),
         }
 
     @classmethod
@@ -118,11 +126,13 @@ class Snapshot:
         if not isinstance(data, dict):
             raise ValueError("snapshot is geen object")
         version = data.get("version")
-        if version not in (1, SNAPSHOT_VERSION):
+        if version not in SUPPORTED_SNAPSHOT_VERSIONS:
             raise ValueError(f"onbekende snapshot-versie: {version}")
         models = data.get("models", {})
         routes_ok = data.get("routes_ok", {})
         routes_error = data.get("routes_error", {})
+        routes_checked = data.get("routes_checked")
+        routes_with_prior_data = data.get("routes_with_prior_data")
         if not all(isinstance(value, dict) for value in (models, routes_ok, routes_error)):
             raise ValueError("ongeldige snapshot-vorm")
         if not all(isinstance(mid, str) for mid in models):
@@ -131,6 +141,11 @@ class Snapshot:
             raise ValueError("ongeldige routes_ok")
         if not all(isinstance(route, str) and isinstance(error, str) for route, error in routes_error.items()):
             raise ValueError("ongeldige routes_error")
+        for name, value in (("routes_checked", routes_checked), ("routes_with_prior_data", routes_with_prior_data)):
+            if value is not None and (
+                not isinstance(value, list) or not all(isinstance(route, str) for route in value)
+            ):
+                raise ValueError(f"ongeldige {name}")
         parsed_models: dict[str, ModelInfo] = {}
         for mid, raw_model in models.items():
             try:
@@ -139,7 +154,7 @@ class Snapshot:
                 continue
         if models and not parsed_models:
             raise ValueError("geen geldige model-entries")
-        # v1 → v2 migratie: prev_ts leeg, route_first_seen leeg
+        # v1/v2 → v3 migratie: ontbrekende route-trackingvelden worden None.
         return cls(
             version=SNAPSHOT_VERSION,
             ts=str(data.get("ts", "")),
@@ -147,6 +162,8 @@ class Snapshot:
             models=parsed_models,
             routes_ok=dict(routes_ok),
             routes_error=dict(routes_error),
+            routes_checked=list(routes_checked) if routes_checked is not None else None,
+            routes_with_prior_data=list(routes_with_prior_data) if routes_with_prior_data is not None else None,
         )
 
 

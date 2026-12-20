@@ -1,11 +1,13 @@
 """Pure view-logica: snapshot + history → rijen voor UI/CLI. Geen GTK-import hier (headless testbaar)."""
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any
 
-from .history import sort_events
+from .history import parse_ts, sort_events
 from .model import HistoryEvent, ModelInfo, Snapshot
+from .sources import ROUTES
 
 
 @dataclass
@@ -28,6 +30,149 @@ class Row:
 
 
 CAP_KEYS = ("vision", "tools", "reasoning")
+ROUTE_LABELS = {"catalog": "Catalogus", "api": "API", "oidc": "OIDC"}
+MONTHS_NL = ("jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec")
+
+
+@dataclass
+class RouteStatus:
+    route: str
+    kind: str
+    label: str
+    detail: str
+
+
+@dataclass
+class SnapshotSummary:
+    headline: str
+    detail: str
+    model_count: int
+    routes: list[RouteStatus]
+    has_displayable_data: bool | None
+    timestamp_detail: str
+
+
+def _format_timestamp(ts: str, *, full: bool = False) -> str:
+    parsed = parse_ts(ts)
+    if parsed is None:
+        return "onbekende tijd"
+    local = parsed.astimezone()
+    short = f"{local.day} {MONTHS_NL[local.month - 1]} {local.year} · {local:%H:%M}"
+    if not full:
+        return short
+    zone = local.tzname() or "locale tijdzone"
+    return f"{short} {zone}"
+
+
+def _route_status(
+    snapshot: Snapshot,
+    route: str,
+    checked: set[str] | None,
+    prior: set[str] | None,
+    busy: set[str],
+    timestamp_detail: str,
+) -> RouteStatus:
+    label = ROUTE_LABELS[route]
+    if route in busy:
+        return RouteStatus(
+            route,
+            "busy",
+            f"{label}: controleren…",
+            "Nieuwe gegevens worden opgehaald. Bestaande gegevens blijven zichtbaar, als die er zijn.",
+        )
+
+    attempted = checked is not None and route in checked
+    prior_route = prior is not None and route in prior
+    route_ok = snapshot.routes_ok.get(route)
+    route_error = snapshot.routes_error.get(route, "")
+
+    if attempted:
+        if route_error or route_ok is False:
+            if prior_route:
+                detail = "Bestaande gegevens blijven zichtbaar en kunnen ouder zijn. Kies ‘Verversen’ om opnieuw te proberen."
+            elif prior is not None:
+                detail = "Er zijn geen gegevens voor deze route in deze momentopname. Kies ‘Verversen’ om opnieuw te proberen."
+            else:
+                detail = "Gegevens voor deze route kunnen ontbreken of ouder zijn. Kies ‘Verversen’ om opnieuw te proberen."
+            return RouteStatus(route, "error", f"{label}: controle mislukt", detail)
+        if route_ok is True:
+            return RouteStatus(route, "success", f"{label}: beschikbaar", f"De nieuwste poging is geslaagd op {timestamp_detail}.")
+        return RouteStatus(
+            route,
+            "unknown",
+            f"{label}: status onbekend",
+            "De nieuwste poging is geregistreerd, maar er is geen routestatus behouden.",
+        )
+
+    has_prior_status = prior_route if prior is not None else (route_ok is not None or bool(route_error))
+    if route_error and has_prior_status:
+        return RouteStatus(route, "carried_error", f"{label}: eerder mislukt", "De eerdere fout blijft zichtbaar; gegevens kunnen ouder zijn.")
+    if route_ok is False and has_prior_status:
+        return RouteStatus(route, "carried_error", f"{label}: eerder mislukt", "De eerdere status was niet beschikbaar; gegevens kunnen ouder zijn.")
+    if route_ok is True and has_prior_status:
+        return RouteStatus(
+            route,
+            "carried_success",
+            f"{label}: laatst bekend beschikbaar",
+            "Het tijdstip van deze routecontrole is niet afzonderlijk geregistreerd.",
+        )
+    if route_error:
+        return RouteStatus(route, "unknown", f"{label}: status onbekend", "Er is een fout geregistreerd, maar de herkomst en actualiteit zijn onbekend.")
+    if route_ok is False:
+        return RouteStatus(route, "unknown", f"{label}: status onbekend", "De route is als niet beschikbaar geregistreerd, maar de herkomst is onbekend.")
+    if checked is None:
+        return RouteStatus(route, "unknown", f"{label}: status onbekend", "Er is geen routestatus geregistreerd en de nieuwste poging is niet bekend.")
+    return RouteStatus(route, "unknown", f"{label}: niet gecontroleerd", "Deze route deed niet mee aan de laatste controle en heeft geen eerdere status.")
+
+
+def build_snapshot_summary(snapshot: Snapshot | None, busy_routes: Collection[str] = ()) -> SnapshotSummary | None:
+    """Maak een presentatieklaar overzicht zonder ruwe dictionaries of fouttekst."""
+    if snapshot is None:
+        return None
+
+    checked = None if snapshot.routes_checked is None else set(snapshot.routes_checked)
+    prior = None if snapshot.routes_with_prior_data is None else set(snapshot.routes_with_prior_data)
+    busy = set(busy_routes)
+    model_count = len(snapshot.models)
+    has_displayable_data = None if prior is None and not snapshot.models else bool(snapshot.models) or bool(prior)
+
+    checked_all = checked is not None and all(route in checked for route in ROUTES)
+    healthy = all(snapshot.routes_ok.get(route) is True for route in ROUTES) and not snapshot.routes_error
+    full_fresh = checked_all and healthy
+    timestamp = _format_timestamp(snapshot.ts)
+    timestamp_detail = _format_timestamp(snapshot.ts, full=True)
+    prefix = "Bijgewerkt" if full_fresh else "Laatste controle"
+    model_noun = "model" if model_count == 1 else "modellen"
+    headline = f"{prefix}: {timestamp} · {model_count} {model_noun}"
+
+    if full_fresh:
+        detail = "" if model_count else "Geen modellen gevonden in de laatste momentopname."
+    elif prior:
+        detail = "Sommige gegevens kunnen ouder zijn."
+    elif prior is not None:
+        detail = "Er zijn geen eerdere routegegevens meegedragen in deze momentopname."
+    else:
+        detail = "Gegevens kunnen ontbreken of ouder zijn."
+
+    routes = [_route_status(snapshot, route, checked, prior, busy, timestamp_detail) for route in ROUTES]
+    return SnapshotSummary(headline, detail, model_count, routes, has_displayable_data, timestamp_detail)
+
+
+def collector_failure_message(exit_code: int, has_displayable_data: bool | None) -> str:
+    prefix = f"Verversen mislukt (foutcode {exit_code})."
+    if has_displayable_data is True:
+        return prefix + " De beschikbare gegevens blijven zichtbaar; sommige kunnen ouder zijn. Kies ‘Verversen’ om opnieuw te proberen."
+    if has_displayable_data is False:
+        return prefix + " Er zijn geen weergavegegevens in deze momentopname. Controleer de installatie en probeer het opnieuw."
+    return prefix + " Gegevens kunnen ontbreken of ouder zijn. Controleer de installatie en het log van de betreffende run."
+
+
+def collector_unavailable_message() -> str:
+    return "Verversen is niet beschikbaar: de collector ontbreekt. Beschikbare gegevens blijven zichtbaar, als die er zijn. Controleer de installatie."
+
+
+def collector_busy_message() -> str:
+    return "Nieuwe gegevens ophalen… De huidige gegevens blijven zichtbaar, als die er zijn."
 
 
 def row_matches(row: Row, text: str, caps: set[str], without_catalog: bool = False) -> bool:
@@ -161,12 +306,19 @@ def dump_text(
 ) -> str:
     """Platte tekstweergave (--dump / CI)."""
     rows = build_rows(snapshot, history, route=route, previous=previous)
-    lines = [
-        f"Snapshot {snapshot.ts} — {len(snapshot.models)} modellen; routes_ok={snapshot.routes_ok}"
-        + (f"; route-filter: {route}" if route else ""),
+    summary = build_snapshot_summary(snapshot)
+    if summary is None:
+        return "Geen actuele gegevens beschikbaar."
+    lines = [summary.headline]
+    if summary.detail:
+        lines.append(summary.detail)
+    lines.append("  ".join(status.label for status in summary.routes))
+    if route:
+        lines.append(f"Route-filter: {route}")
+    lines.extend([
         "",
         f"{'MODEL':<34} {'ROUTES':<16} {'STATUS':<10} {'SINDS':<11} {'CTX':<8} {'PRIJS IN':<12} {'PRIJS UIT':<12} CAPS",
-    ]
+    ])
     for row in rows:
         status = "★ nieuw" if row.is_new else ("✕ weg" if row.removed else "")
         lines.append(

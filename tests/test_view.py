@@ -40,7 +40,8 @@ def test_build_rows_sorts_recommended_first_and_marks_new():
 def test_dump_text_contains_models():
     snap = _snapshot()
     text = dump_text(snap, [])
-    assert "mistral-large-4-0" in text and "Snapshot 2026-12-20T10:00:00" in text
+    assert "mistral-large-4-0" in text and "Laatste controle:" in text
+    assert "routes_ok" not in text and "laatst bekend beschikbaar" in text
 
 
 def test_build_rows_route_filter():

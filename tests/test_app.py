@@ -164,7 +164,7 @@ def test_main_refresh_waits_before_loading(tmp_path: Path, monkeypatch, capsys):
     assert app.main(["--state-dir", str(tmp_path), "--dump", "--refresh"]) == 0
     assert calls == ["wait", "load"]
     assert process.wait_called
-    assert "Snapshot" in capsys.readouterr().out
+    assert "Laatste controle:" in capsys.readouterr().out
 
 
 def test_main_refresh_propagates_collector_failure(tmp_path: Path, monkeypatch, capsys):
