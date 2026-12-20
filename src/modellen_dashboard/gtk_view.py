@@ -248,6 +248,34 @@ class RowObject(GObject.Object):
         self.row = row
 
 
+class ModelCell(Gtk.Box):
+    """Modelnaam en Details-knop met één callback voor de gebonden rij."""
+
+    def __init__(self, on_details: Callable):
+        super().__init__(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.row = None
+        self.on_details = on_details
+        self.model_button = Gtk.Button()
+        self.model_button.add_css_class("model-link")
+        self.model_button.set_hexpand(True)
+        self.label = Gtk.Label.new("")
+        self.label.set_hexpand(True)
+        self.label.set_xalign(0)
+        self.label.set_ellipsize(Pango.EllipsizeMode.END)
+        self.model_button.set_child(self.label)
+        self.append(self.model_button)
+        self.details = Gtk.Button.new_with_label("Details")
+        self.details.add_css_class("secondary-action")
+        self.details.set_valign(Gtk.Align.CENTER)
+        self.append(self.details)
+        self.model_button.connect("clicked", self._open)
+        self.details.connect("clicked", self._open)
+
+    def _open(self, *_args) -> None:
+        if self.row is not None:
+            self.on_details(self.row)
+
+
 def _cmp(a, b) -> int:
     """None sorteert áchteraan."""
     if a == b:
@@ -292,8 +320,9 @@ class DataTable(Gtk.Box):
         "route_oidc": _timestamp_key,
     }
 
-    def __init__(self, with_filter: bool = False):
+    def __init__(self, with_filter: bool = False, on_details: Callable | None = None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        self.on_details = on_details
 
         self.store = Gio.ListStore.new(RowObject)  # Gio.ListStore! (Gtk.ListStore faalt de Gio.ListModel-check)
         self.filter = Gtk.CustomFilter.new(lambda item, _ud=None: self._predicate(item))
@@ -329,7 +358,7 @@ class DataTable(Gtk.Box):
         first_column: Gtk.ColumnViewColumn | None = None
         for title, attr, numeric in self.COLUMNS:
             factory = Gtk.SignalListItemFactory()
-            factory.connect("setup", self._setup_cell)
+            factory.connect("setup", self._setup_cell, title)
             factory.connect("bind", self._bind_cell, title)
             col = Gtk.ColumnViewColumn.new(title, factory)
             col.set_resizable(True)
@@ -400,14 +429,32 @@ class DataTable(Gtk.Box):
         without_catalog = self.cap_checks["zonder catalogus"].get_active()
         return row_matches(item.row, self.search.get_text(), caps, without_catalog)
 
-    def _setup_cell(self, factory, item):
+    def _setup_cell(self, factory, item, title):
+        if title == "Model" and self.on_details is not None:
+            item.set_child(ModelCell(self.on_details))
+            return
         label = Gtk.Label.new("")
         label.set_xalign(0)
         label.set_ellipsize(Pango.EllipsizeMode.END)
         item.set_child(label)
 
+    def _bind_optional_model_cell(self, item, row, title: str) -> bool:
+        child = item.get_child()
+        if not isinstance(child, ModelCell):
+            return False
+        child.row = row
+        child.label.set_text(self._cell_text(row, title))
+        tooltip = f"Details voor {row.model}"
+        child.model_button.set_tooltip_text(tooltip)
+        child.details.set_tooltip_text(tooltip)
+        child.model_button.update_property([Gtk.AccessibleProperty.LABEL], [tooltip])
+        child.details.update_property([Gtk.AccessibleProperty.LABEL], [tooltip])
+        return True
+
     def _bind_cell(self, factory, item, title):
         row = item.get_item().row  # item uit het (gesorteerde) view-model
+        if self._bind_optional_model_cell(item, row, title):
+            return
         label = item.get_child()
         label.remove_css_class("success")
         label.remove_css_class("error")
@@ -442,8 +489,8 @@ class ModelTable(DataTable):
         ("Prijs uit", "price_out_value", True),
     ]
 
-    def __init__(self):
-        super().__init__(with_filter=True)
+    def __init__(self, on_details: Callable | None = None):
+        super().__init__(with_filter=True, on_details=on_details)
 
     def _cell_text(self, row: Row, title: str) -> str:
         if title == "Model":
@@ -456,6 +503,8 @@ class ModelTable(DataTable):
 
     def _bind_cell(self, factory, item, title):
         row: Row = item.get_item().row
+        if self._bind_optional_model_cell(item, row, title):
+            return
         label = item.get_child()
         label.remove_css_class("success")
         label.remove_css_class("error")
@@ -489,8 +538,8 @@ class LifespanTable(DataTable):
     ]
     FIRST_SORT_COLUMN = "Model"
 
-    def __init__(self):
-        super().__init__(with_filter=False)
+    def __init__(self, on_details: Callable | None = None):
+        super().__init__(with_filter=False, on_details=on_details)
 
     def set_rows(self, rows) -> None:
         # route_first dict plat slaan naar route_api / route_oidc velden
@@ -515,6 +564,8 @@ class LifespanTable(DataTable):
 
     def _bind_cell(self, factory, item, title):
         row = item.get_item().row
+        if self._bind_optional_model_cell(item, row, title):
+            return
         label = item.get_child()
         label.remove_css_class("success")
         label.remove_css_class("error")
