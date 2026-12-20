@@ -90,6 +90,21 @@ def load_latest(state_dir: Path) -> Snapshot | None:
         return None
 
 
+def load_previous(state_dir: Path) -> Snapshot | None:
+    """Op een na nieuwste snapshot (voor 'verdwenen' rijen), of None."""
+    snap_dir = state_dir / "snapshots"
+    try:
+        files = sorted(snap_dir.glob("*.json"))
+    except OSError:
+        return None
+    if len(files) < 2:
+        return None
+    try:
+        return Snapshot.from_dict(json.loads(files[-2].read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        return None
+
+
 def save_snapshot(state_dir: Path, snapshot: Snapshot) -> Path:
     """Schrijf snapshots/<ts>.json + werk latest.json bij. Retourneert snapshot-pad."""
     state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)

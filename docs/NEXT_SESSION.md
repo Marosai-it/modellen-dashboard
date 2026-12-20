@@ -7,6 +7,10 @@ Last updated: 2026-12-20
 - [x] **WO-1.1–1.4 Collector** — ✅ 2026-12-20: draait exit 0, 68 modellen (catalog/api/oidc), schrijft `latest.json` + `history.json`; 17 tests groen; geen secrets in output.
 - [x] **WO-2.1–2.4 UI (slice)** — ✅ code + `--dump` geverifieerd headless; ⚠️ visuele GTK-test nog op desktop doen.
   - DoD: `bin/modellen-dashboard --dump` print tabel vanuit latest.json ✅; pytest groen ✅; import zonder display ✅.
+- [x] **WO-2.5 Meerdere frames + filter/sort** — ✅ 2026-12-20: Adw.ViewStack met tabs Catalogus/API/OIDC (`gtk_view.ModelTable`); zoekveld + capability-dropdown via FilterListModel/CustomFilter; sorteerbare kolommen via SortListModel + per-kolom CustomSorter (prijs/context/caps/naam).
+  - DoD: `build_rows(..., route=...)` tests groen ✅; `--dump --route api` werkt ✅; GUI visueel ⬜ op desktop.
+- [x] **WO-2.6 Events als uitklapbaar venster + kleuren** — ✅ 2026-12-20: Adw.ExpanderRow met eventlijst; nieuw=groen (`success`), verdwenen=rood (`error`), route_down/price_changed=`warning`; removed-rijen uit vorige snapshot in tabellen.
+  - DoD: `load_previous()` + removed-rows tests groen ✅; 20 tests totaal groen ✅.
 - [~] **WO-3.1–3.3 Periodiek** — unit-files + .desktop klaar in `systemd/`; ⬜ enablen op de desktop (`systemctl --user enable --now ...`).
 
 ## Slotblok (einde sessie)

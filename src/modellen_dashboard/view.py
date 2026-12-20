@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from .history import load_history
-from .model import HistoryEvent, Snapshot
-from pathlib import Path
+from .model import HistoryEvent, ModelInfo, Snapshot
 
 
 @dataclass
@@ -15,12 +15,17 @@ class Row:
     label: str
     routes: str  # bv. "api, oidc"
     is_new: bool  # in laatste snapshot nieuw verschenen
-    first_seen: str
-    context: str  # bv. "1048576" of ""
-    capabilities: str  # bv. "vision, reasoning(low,medium,high)"
-    price_in: str
-    price_out: str
-    recommended: bool
+    removed: bool = False  # stond in vorige snapshot, nu niet meer
+    first_seen: str = ""
+    context: str = ""  # bv. "1048576" of ""
+    context_value: int | None = None  # voor sorteren
+    capabilities: str = ""  # bv. "vision, reasoning(low,medium,high)"
+    has_catalog: bool = False
+    price_in: str = ""
+    price_out: str = ""
+    price_in_value: float | None = None  # voor sorteren
+    price_out_value: float | None = None
+    recommended: bool = False
 
 
 def _capabilities(catalog: dict[str, Any] | None) -> str:
@@ -43,28 +48,50 @@ def _fmt_price(value: Any) -> str:
     return f"${value:g}/Mtok"
 
 
-def build_rows(snapshot: Snapshot, history: list[HistoryEvent]) -> list[Row]:
-    """Eén rij per model, gesorteerd: recommended eerst, dan op id."""
+def _row_from_info(info: ModelInfo, is_new: bool, removed: bool = False) -> Row:
+    catalog = info.catalog or {}
+    price = info.price or {}
+    ctx = catalog.get("max_context_length")
+    return Row(
+        model=info.id,
+        label=catalog.get("label", info.id),
+        routes=", ".join(info.routes),
+        is_new=is_new,
+        removed=removed,
+        first_seen=info.first_seen[:10],
+        context=str(ctx or ""),
+        context_value=int(ctx) if isinstance(ctx, int) else None,
+        capabilities=_capabilities(info.catalog),
+        has_catalog=info.catalog is not None,
+        price_in=_fmt_price(price.get("input")),
+        price_out=_fmt_price(price.get("output")),
+        price_in_value=price.get("input") if isinstance(price.get("input"), (int, float)) else None,
+        price_out_value=price.get("output") if isinstance(price.get("output"), (int, float)) else None,
+        recommended=bool(catalog.get("recommended")),
+    )
+
+
+def build_rows(
+    snapshot: Snapshot,
+    history: list[HistoryEvent],
+    route: str | None = None,
+    previous: Snapshot | None = None,
+) -> list[Row]:
+    """Rijen per model. route="api"|"oidc"|"catalog" filtert op route; previous adds removed-rows."""
     new_models = {e.model for e in history if e.event == "model_new" and e.ts == snapshot.ts}
     rows: list[Row] = []
     for mid, info in snapshot.models.items():
-        catalog = info.catalog or {}
-        price = info.price or {}
-        rows.append(
-            Row(
-                model=mid,
-                label=catalog.get("label", mid),
-                routes=", ".join(info.routes),
-                is_new=mid in new_models,
-                first_seen=info.first_seen[:10],
-                context=str(catalog.get("max_context_length") or ""),
-                capabilities=_capabilities(info.catalog),
-                price_in=_fmt_price(price.get("input")),
-                price_out=_fmt_price(price.get("output")),
-                recommended=bool(catalog.get("recommended")),
-            )
-        )
-    rows.sort(key=lambda r: (not r.recommended, r.model))
+        if route is not None and route not in info.routes:
+            continue
+        rows.append(_row_from_info(info, is_new=mid in new_models))
+    if previous is not None:
+        for mid, info in previous.models.items():
+            if mid in snapshot.models:
+                continue
+            if route is not None and route not in info.routes:
+                continue
+            rows.append(_row_from_info(info, is_new=False, removed=True))
+    rows.sort(key=lambda r: (r.removed, not r.recommended, r.model))
     return rows
 
 
@@ -72,16 +99,24 @@ def recent_events(state_dir: Path, limit: int = 50) -> list[HistoryEvent]:
     return load_history(state_dir / "history.json")[-limit:][::-1]
 
 
-def dump_text(snapshot: Snapshot, history: list[HistoryEvent]) -> str:
+def dump_text(
+    snapshot: Snapshot,
+    history: list[HistoryEvent],
+    route: str | None = None,
+    previous: Snapshot | None = None,
+) -> str:
     """Platte tekstweergave (--dump / CI)."""
+    rows = build_rows(snapshot, history, route=route, previous=previous)
     lines = [
-        f"Snapshot {snapshot.ts} — {len(snapshot.models)} modellen; routes_ok={snapshot.routes_ok}",
+        f"Snapshot {snapshot.ts} — {len(snapshot.models)} modellen; routes_ok={snapshot.routes_ok}"
+        + (f"; route-filter: {route}" if route else ""),
         "",
-        f"{'MODEL':<34} {'ROUTES':<16} {'NIEUW':<5} {'SINDS':<11} {'CTX':<8} {'PRIJS IN':<12} {'PRIJS UIT':<12} CAPS",
+        f"{'MODEL':<34} {'ROUTES':<16} {'STATUS':<10} {'SINDS':<11} {'CTX':<8} {'PRIJS IN':<12} {'PRIJS UIT':<12} CAPS",
     ]
-    for row in build_rows(snapshot, history):
+    for row in rows:
+        status = "★ nieuw" if row.is_new else ("✕ weg" if row.removed else "")
         lines.append(
-            f"{row.model:<34} {row.routes:<16} {'★' if row.is_new else '':<5} {row.first_seen:<11} "
+            f"{row.model:<34} {row.routes:<16} {status:<10} {row.first_seen:<11} "
             f"{row.context:<8} {row.price_in:<12} {row.price_out:<12} {row.capabilities}"
         )
     return "\n".join(lines)

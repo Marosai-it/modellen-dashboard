@@ -14,6 +14,8 @@ Last updated: 2026-12-20
 
 ## Decision log
 
+- 2026-12-20 — **UI-uitbreiding: Adw.ViewStack met per-route tabellen (Catalogus/API/OIDC).** Reden: "meerdere frames in één app" = views, niet losse windows; switcher in de header houdt context. Sorting via Gtk.SortListModel + per-kolom CustomSorter (klik kolomkop sorteert automatisch), filtering via FilterListModel + CustomFilter (zoekveld + capability-dropdown). Events in Adw.ExpanderRow met Adw css-klassen success/error/warning (geen eigen CSS nodig). Verdwenen modellen = rijen uit de vorige snapshot, rood gemarkeerd. Pure logica (route-filter, removed) zit in view.py → headless testbaar; GTK-wiring in gtk_view.py.
+
 - 2026-12-20 — **Stack: Python + GTK4/libadwaita (system python3) voor de UI; collector onder de vibe-python.** Reden: pygobject+GTK4.22 aanwezig op system python; vibe-python heeft `vibe.*` (nodig voor OIDC) maar geen `gi`. Tauri/Electron niet geïnstalleerd; native GTK is lichter en "desktop ui voor op linux".
 - 2026-12-20 — **Hergebruik `~/.local/lib/mistral_route.py` ipv kopiëren.** Reden: credential-logica (OIDC provider, key-volgorde) leeft daar al en is battle-tested (speedcheck4/mistral-budget). Wel caveat: private Vibe-API — na elke Vibe-upgrade checken (zie mistral-budget header).
 - 2026-12-20 — **State buiten de repo: `~/.local/state/modellen-dashboard/`.** Reden: zelfde patroon als mistral-model-watch; snapshots zijn runtime-data, geen code.

@@ -75,3 +75,13 @@ def test_append_events_trims_and_persists(tmp_path: Path):
     assert append_events(path, events, max_events=3) == 3
     loaded = load_history(path)
     assert [e.model for e in loaded] == ["m2", "m3", "m4"]
+
+
+def test_load_previous_returns_second_newest(tmp_path: Path):
+    from modellen_dashboard.history import load_previous  # noqa: F401
+    assert load_previous(tmp_path) is None  # geen snapshots
+    save_snapshot(tmp_path, _snap("2026-12-20T10:00:00+00:00", {}))
+    assert load_previous(tmp_path) is None  # nog maar één
+    save_snapshot(tmp_path, _snap("2026-12-20T10:05:00+00:00", {}))
+    prev = load_previous(tmp_path)
+    assert prev is not None and prev.ts == "2026-12-20T10:00:00+00:00"
