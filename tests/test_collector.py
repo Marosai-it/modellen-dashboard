@@ -129,8 +129,29 @@ def test_main_cli_exit_codes(tmp_path: Path, monkeypatch, capsys):
     out = json.loads(capsys.readouterr().out)
     assert out["ok"] is True and out["models"] == 1
     assert collector.main(["--state-dir", str(tmp_path), "--routes", "bogus"]) == 1
-    # --quick: alleen api+oidc, geen prijzen
+    # --quick: alleen api+oidc geüpdatet, geen prijzen; catalogus carry-over uit vorige snapshot
     rc = collector.main(["--state-dir", str(tmp_path), "--quick"])
     assert rc == 0
     out = json.loads(capsys.readouterr().out)
-    assert out["routes_ok"] == {"api": True, "oidc": True}
+    assert out["routes_ok"] == {"api": True, "oidc": True, "catalog": True}  # catalog overgenomen
+
+
+def test_quick_run_keeps_catalog_models_no_flap(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(sources, "catalog_entries", lambda: _fake_catalog())
+    monkeypatch.setattr(sources, "api_models", lambda: (["mistral-large-4-0"], ""))
+    monkeypatch.setattr(sources, "oidc_models", lambda: (["mistral-large-4-0"], ""))
+    collector.collect(tmp_path, prices_path=None, now="2026-12-20T14:00:00.000000+01:00")
+    # quick run (alleen api+oidc): catalog-modellen mogen NIET verdwijnen
+    snap2, events = collector.collect(tmp_path, routes=("api", "oidc"), prices_path=None, now="2026-12-20T14:00:30.000000+01:00")
+    assert "mistral-large-4-0" in snap2.models
+    assert snap2.models["mistral-large-4-0"].catalog is not None  # meegenomen uit vorige
+    assert snap2.routes_ok.get("catalog") is True
+    assert not any(e.event in ("model_removed", "model_new") for e in events)
+
+
+def test_price_none_to_value_is_no_event(tmp_path: Path):
+    from modellen_dashboard.history import diff
+    from modellen_dashboard.model import ModelInfo, Snapshot
+    old = Snapshot(ts="t1", models={"m": ModelInfo(id="m", routes=["api"], price=None)})
+    new = Snapshot(ts="t2", models={"m": ModelInfo(id="m", routes=["api"], price={"input": 1.0})})
+    assert [e for e in diff(old, new) if e.event == "price_changed"] == []

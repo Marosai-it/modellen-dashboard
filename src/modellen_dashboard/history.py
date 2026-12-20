@@ -73,7 +73,8 @@ def diff(old: Snapshot | None, new: Snapshot) -> list[HistoryEvent]:
             if _healthy_both(route):
                 events.append(HistoryEvent(ts=new.ts, route=route, event="model_removed", model=mid, window=window))
         old_price, new_price = old_models[mid].price, new_models[mid].price
-        if old_price != new_price and (old_price or new_price):
+        # alleen een echte wijziging (oud én nieuw bekend) — geen None→waarde ruis
+        if old_price and new_price and old_price != new_price:
             events.append(
                 HistoryEvent(
                     ts=new.ts,

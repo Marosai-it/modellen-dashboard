@@ -67,9 +67,14 @@ def collect(
 
     previous = load_latest(state_dir)
 
+    # Start UIT de vorige snapshot: routes die deze run niet meedoet (bv. catalog bij
+    # --quick) behouden hun modellen/routes_ok — anders flappert alles weg+terug.
     seen: dict[str, ModelInfo] = {}
-    routes_ok: dict[str, bool] = {}
-    routes_error: dict[str, str] = {}
+    routes_ok: dict[str, bool] = dict(previous.routes_ok) if previous else {}
+    routes_error: dict[str, str] = dict(previous.routes_error) if previous else {}
+    if previous is not None:
+        for mid, info in previous.models.items():
+            seen[mid] = ModelInfo.from_dict(info.to_dict())
     for route, (ids, error) in route_models.items():
         routes_ok[route] = not error
         routes_error[route] = error
@@ -87,13 +92,15 @@ def collect(
                 info.first_seen = ts
             info.last_seen = ts
     for mid, info in seen.items():
-        info.catalog = catalog.get(mid)
-        info.price = price_table.get(mid)
-        if info.price is None and info.catalog:
-            for alias in info.catalog.get("aliases", []):
-                if alias in price_table:
-                    info.price = price_table[alias]
-                    break
+        if "catalog" in routes:  # alleen verversen als de catalogus-route meedraait
+            info.catalog = catalog.get(mid)
+        if prices_path is not None:
+            info.price = price_table.get(mid)
+            if info.price is None and info.catalog:
+                for alias in info.catalog.get("aliases", []):
+                    if alias in price_table:
+                        info.price = price_table[alias]
+                        break
         info.routes.sort()
 
     snapshot = Snapshot(

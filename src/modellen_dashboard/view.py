@@ -94,7 +94,10 @@ def build_rows(
     previous: Snapshot | None = None,
 ) -> list[Row]:
     """Rijen per model. route="api"|"oidc"|"catalog" filtert op route; previous adds removed-rows."""
-    new_models = {e.model for e in history if e.event == "model_new" and e.ts == snapshot.ts}
+    # "nieuw" alleen voor echt newly served models (api/oidc) — catalog-wijzigingen niet
+    new_models = {
+        e.model for e in history if e.event == "model_new" and e.ts == snapshot.ts and e.route in ("api", "oidc")
+    }
     rows: list[Row] = []
     for mid, info in snapshot.models.items():
         if route is not None and route not in info.routes:
