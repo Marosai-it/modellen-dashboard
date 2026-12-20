@@ -1,12 +1,15 @@
 """Modelbronnen per route.
 
-Draait onder de vibe-python (collector). De OIDC-route gebruikt Vibe's eigen
-credential-provider via ~/.local/lib/mistral_route.py — importeer dat lazy,
-dzodat tests (system python, zonder vibe) de module kunnen monkeypatchen.
+- API-route: standalone (stdlib + env key MISTRAL_BUDGET_KEY/MISTRAL_API_KEY) — werkt zonder Vibe.
+- OIDC-route: optioneel, via ~/.local/lib/mistral_route.py (Vibe-interne credential-API).
+  Zonder Vibe/mistral_route → ([], melding); de rest van het dashboard blijft werken.
+- Catalogus: Vibe's cache-bestand (optioneel; bij ontbreken: leeg met error).
 """
 from __future__ import annotations
 
+import http.client
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -14,17 +17,22 @@ from typing import Any
 CATALOG_CACHE = Path.home() / ".vibe" / "model_catalog_cache.json"
 MODEL_WATCH_STATE = Path.home() / ".local" / "state" / "mistral-model-watch" / "models.json"
 
+API_ORIGIN = "api.mistral.ai"
+
 ROUTES = ("catalog", "api", "oidc")
 
 
 def _mistral_route():
-    """Importeer ~/.local/lib/mistral_route.py (vibe-python only)."""
+    """Importeer ~/.local/lib/mistral_route.py (optioneel; alleen met Vibe). None als afwezig."""
     lib = str(Path.home() / ".local" / "lib")
     if lib not in sys.path:
         sys.path.insert(0, lib)
-    import mistral_route  # noqa: PLC0415
+    try:
+        import mistral_route  # noqa: PLC0415
 
-    return mistral_route
+        return mistral_route
+    except Exception:
+        return None
 
 
 def catalog_entries(cache_path: Path = CATALOG_CACHE) -> tuple[dict[str, dict[str, Any]], str]:
@@ -73,18 +81,50 @@ def catalog_entries(cache_path: Path = CATALOG_CACHE) -> tuple[dict[str, dict[st
     return merged, ""
 
 
+def _model_ids(payload: Any) -> list[str]:
+    if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+        raise ValueError("onverwacht /v1/models-formaat")
+    return sorted({
+        item["id"]
+        for item in payload["data"]
+        if isinstance(item, dict) and isinstance(item.get("id"), str)
+    })
+
+
 def api_models() -> tuple[list[str], str]:
-    """Model-ID's via /v1/models met API-key. Retourneert (ids, error)."""
+    """Model-ID's via GET /v1/models met API-key (standalone, stdlib). Retourneert (ids, error)."""
+    key = os.environ.get("MISTRAL_BUDGET_KEY") or os.environ.get("MISTRAL_API_KEY") or ""
+    if not key:
+        return [], "API-key ontbreekt (zet MISTRAL_API_KEY of MISTRAL_BUDGET_KEY)"
+    # als mistral_route aanwezig is, die gebruiken (zelfde gedrag); anders direct stdlib
+    route = _mistral_route()
+    if route is not None:
+        try:
+            return route.api_catalog(), ""
+        except Exception as exc:
+            return [], f"{type(exc).__name__}: {exc}"
     try:
-        return _mistral_route().api_catalog(), ""
-    except Exception as exc:  # RouteError of netwerk —veilig message
+        connection = http.client.HTTPSConnection(API_ORIGIN, timeout=15)
+        try:
+            connection.request("GET", "/v1/models", headers={"Authorization": f"Bearer {key}", "Accept": "application/json"})
+            response = connection.getresponse()
+            body = response.read()
+            if response.status != 200:
+                return [], f"HTTP {response.status}"
+            return _model_ids(json.loads(body)), ""
+        finally:
+            connection.close()
+    except Exception as exc:
         return [], f"{type(exc).__name__}: {exc}"
 
 
 def oidc_models() -> tuple[list[str], str]:
-    """Model-ID's via /v1/models met Vibe OIDC. Retourneert (ids, error)."""
+    """Model-ID's via /v1/models met Vibe OIDC. Zonder Vibe/mistral_route: ([], melding)."""
+    route = _mistral_route()
+    if route is None:
+        return [], "OIDC-route niet beschikbaar (vereist Vibe + ~/.local/lib/mistral_route.py); API-key route werkt standalone"
     try:
-        return _mistral_route().catalog("oidc"), ""
+        return route.catalog("oidc"), ""
     except Exception as exc:
         return [], f"{type(exc).__name__}: {exc}"
 
