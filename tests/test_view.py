@@ -55,6 +55,31 @@ def test_build_rows_route_filter():
     assert len(all_rows) == 2
 
 
+def test_row_matches_multi_capability_and_semantics():
+    from modellen_dashboard.view import row_matches  # noqa: F401
+    from modellen_dashboard.view import row_matches as rm
+    from modellen_dashboard.view import Row
+
+    row = Row(model="mistral-large-4-0", label="Mistral Large 4", routes="api",
+              is_new=False, capabilities="vision, tools, reasoning(low,medium,high)", has_catalog=True,
+              price_in_value=0.7)
+    # alles aan: vision+tools+reasoning → match
+    assert rm(row, "", {"vision", "tools", "reasoning"}) is True
+    # subset → match
+    assert rm(row, "", {"vision"}) is True
+    # missende cap → geen match (AND)
+    row_no_tools = Row(model="x", label="x", routes="api", is_new=False, capabilities="vision, reasoning(low)", has_catalog=True)
+    assert rm(row_no_tools, "", {"vision", "tools"}) is False
+    # tekstfilter combineert met caps
+    assert rm(row, "large", {"vision"}) is True
+    assert rm(row, "small", {"vision"}) is False
+    # zonder catalogus
+    assert rm(row, "", set(), without_catalog=True) is False
+    row_no_cat = Row(model="y", label="y", routes="api", is_new=False, capabilities="", has_catalog=False)
+    assert rm(row_no_cat, "", {"vision"}) is False
+    assert rm(row_no_cat, "", set(), without_catalog=True) is True
+
+
 def test_build_rows_marks_removed_from_previous():
     current = _snapshot()
     previous = _snapshot()

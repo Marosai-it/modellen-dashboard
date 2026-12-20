@@ -28,6 +28,22 @@ class Row:
     recommended: bool = False
 
 
+CAP_KEYS = ("vision", "tools", "reasoning")
+
+
+def row_matches(row: Row, text: str, caps: set[str], without_catalog: bool = False) -> bool:
+    """AND-semantiek: elke aangevinkte capability moet in row.capabilities zitten."""
+    if without_catalog and row.has_catalog:
+        return False
+    for cap in caps:
+        if cap not in row.capabilities:
+            return False
+    needle = text.strip().lower()
+    if needle and needle not in row.model.lower() and needle not in row.label.lower():
+        return False
+    return True
+
+
 def _capabilities(catalog: dict[str, Any] | None) -> str:
     if not catalog:
         return ""

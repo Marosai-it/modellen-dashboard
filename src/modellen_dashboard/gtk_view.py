@@ -16,9 +16,9 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GObject, Gtk, Pango  # noqa: E402
 
 from .model import HistoryEvent  # noqa: E402
-from .view import Row  # noqa: E402
+from .view import CAP_KEYS, Row, row_matches  # noqa: E402
 
-CAP_OPTIONS = ["alle capabilities", "vision", "tools", "reasoning", "zonder catalogus"]
+CAP_LABELS = [("vision", "vision"), ("tools", "tools"), ("reasoning", "reasoning"), ("zonder catalogus", "zonder catalogus")]
 
 EVENT_CSS = {
     "model_new": "success",       # groen
@@ -80,11 +80,14 @@ class ModelTable(Gtk.Box):
         self.search.set_placeholder_text("filter op modelnaam…")
         self.search.set_hexpand(True)
         self.search.connect("search-changed", lambda *_: self.filter.changed(Gtk.FilterChange.DIFFERENT))
-        self.cap_box = Gtk.DropDown.new(Gtk.StringList.new(CAP_OPTIONS), None)
-        self.cap_box.set_selected(0)
-        self.cap_box.connect("notify::selected", lambda *_: self.filter.changed(Gtk.FilterChange.DIFFERENT))
         toolbar.append(self.search)
-        toolbar.append(self.cap_box)
+        # multi-select capabilities: checkboxes, AND-semantiek (alles aangevinkt = alles vereist)
+        self.cap_checks: dict[str, Gtk.CheckButton] = {}
+        for key, label_text in CAP_LABELS:
+            btn = Gtk.CheckButton.new_with_label(label_text)
+            btn.connect("toggled", lambda *_: self.filter.changed(Gtk.FilterChange.DIFFERENT))
+            self.cap_checks[key] = btn
+            toolbar.append(btn)
         self.append(toolbar)
 
         # Gio.ListStore (NIET Gtk.ListStore — de Gtk-override faalt PyGObject's Gio.ListModel-check)
@@ -118,16 +121,9 @@ class ModelTable(Gtk.Box):
         self.append(scroll)
 
     def _predicate(self, item: RowObject) -> bool:
-        row = item.row
-        text = self.search.get_text().strip().lower()
-        if text and text not in row.model.lower() and text not in row.label.lower():
-            return False
-        cap = CAP_OPTIONS[self.cap_box.get_selected()]
-        if cap == "zonder catalogus" and row.has_catalog:
-            return False
-        if cap in ("vision", "tools", "reasoning") and cap not in row.capabilities:
-            return False
-        return True
+        caps = {key for key, btn in self.cap_checks.items() if key in CAP_KEYS and btn.get_active()}
+        without_catalog = self.cap_checks["zonder catalogus"].get_active()
+        return row_matches(item.row, self.search.get_text(), caps, without_catalog)
 
     def _setup_cell(self, factory, item):
         label = Gtk.Label.new("")
