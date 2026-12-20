@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from .history import sort_events
 from .model import HistoryEvent, ModelInfo, Snapshot
 
 
@@ -51,7 +52,7 @@ def _capabilities(catalog: dict[str, Any] | None) -> str:
     if catalog.get("function_calling"):
         parts.append("tools")
     reasoning = catalog.get("reasoning")
-    if reasoning:
+    if reasoning and isinstance(reasoning, list) and all(isinstance(level, str) for level in reasoning):
         parts.append("reasoning(" + ",".join(reasoning) + ")")
     return ", ".join(parts)
 
@@ -62,7 +63,7 @@ def _currency_symbol(currency: Any) -> str:
 
 
 def _fmt_price(value: Any, currency: Any = "USD") -> str:
-    if value is None:
+    if value is None or isinstance(value, bool) or not isinstance(value, (int, float)):
         return ""
     return f"{_currency_symbol(currency)}{value:g}/Mtok"
 
@@ -71,9 +72,12 @@ def _row_from_info(info: ModelInfo, is_new: bool, removed: bool = False) -> Row:
     catalog = info.catalog or {}
     price = info.price or {}
     ctx = catalog.get("max_context_length")
+    label = catalog.get("label", info.id)
+    if not isinstance(label, str):
+        label = info.id
     return Row(
         model=info.id,
-        label=catalog.get("label", info.id),
+        label=label,
         routes=", ".join(info.routes),
         is_new=is_new,
         removed=removed,
@@ -119,8 +123,8 @@ def build_rows(
 
 def event_slices(history: list[HistoryEvent], inbox_limit: int = 50) -> tuple[list[HistoryEvent], list[HistoryEvent]]:
     """Geef inbox (nieuw→oud, begrensd) en volledige geschiedenis (nieuw→oud)."""
-    inbox = history[-inbox_limit:][::-1] if inbox_limit > 0 else []
-    return inbox, history[::-1]
+    ordered = sort_events(history)
+    return (ordered[:inbox_limit] if inbox_limit > 0 else []), ordered
 
 
 def fmt_event(event: HistoryEvent) -> str:
@@ -131,16 +135,20 @@ def fmt_event(event: HistoryEvent) -> str:
     if event.event == "price_changed":
         try:
             parsed = _json.loads(detail)
-            old, new = parsed.get("old") or {}, parsed.get("new") or {}
+            if not isinstance(parsed, dict):
+                raise ValueError("price detail is geen object")
+            old, new = parsed.get("old"), parsed.get("new")
+            if not isinstance(old, dict) or not isinstance(new, dict):
+                raise ValueError("price old/new is geen object")
             parts = []
             for field, label in (("input", "in"), ("output", "uit"), ("cached_input", "cache")):
                 o, n = old.get(field), new.get(field)
-                if o != n:
+                if o != n and not (o is None and n is not None):
                     old_symbol = _currency_symbol(old.get("currency"))
                     new_symbol = _currency_symbol(new.get("currency"))
                     parts.append(f"{label}: {old_symbol}{o} → {new_symbol}{n}")
             detail = ", ".join(parts) if parts else "prijs"
-        except ValueError:
+        except (ValueError, TypeError, AttributeError):
             pass
     return f"{event.ts[:19]}  [{event.route}] {event.event}  {event.model}  {detail}".rstrip()
 

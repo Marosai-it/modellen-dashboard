@@ -8,11 +8,10 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
-from .history import ensure_private_dir, parse_ts
+from .history import ensure_private_dir, sort_events
 from .model import HistoryEvent
 
 READ_VERSION = 1
@@ -63,9 +62,4 @@ def unread_ids(events: list[HistoryEvent], read: set[str]) -> set[str]:
 
 def inbox(events: list[HistoryEvent], read: set[str]) -> list[HistoryEvent]:
     """Alleen ongelezen events, nieuwste eerst (de 'meldingen-inbox')."""
-    fallback = datetime.min.replace(tzinfo=timezone.utc)
-    return sorted(
-        (e for e in events if e.id not in read),
-        key=lambda e: (parse_ts(e.ts) or fallback, e.ts),
-        reverse=True,
-    )
+    return sort_events([e for e in events if e.id not in read])

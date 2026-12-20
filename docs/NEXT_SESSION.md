@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.9 Parser- en eventcorrectheid** — ✅ 2026-12-20: currency-gaps kunnen geen prijzen uit buurrijen lenen; missing currency normaliseert naar USD en None→waarde geeft geen event; misvormde price-details/catalogus/prijzen zijn veilig; volledige history wordt chronologisch gesorteerd vóór de 50-event inbox-slice; 83 tests groen.
+
 - [x] **WO-6.8 State-integriteit na review** — ✅ 2026-12-20: geldige history/model-entries blijven behouden bij slechte buur-entries; volledig corrupte history/latest wordt niet overschreven en collect stopt met een error; `routes_ok`/`routes_error` en `route_first_seen` krijgen typevalidatie; overbodige merge-toewijzing verwijderd; 76 tests groen.
 
 - [x] **WO-6.7 Installatie en cleanup (review 13, 17, 18)** — ✅ 2026-12-20: `install.sh` genereert desktop én systemd user units met het werkelijke repo-pad; README volgt die flow; updater-tests vergelijken exacte HEADs voor fast-forward en divergentie; ongebruikte watch-state/flapping-code verwijderd; 73 tests + install-smoke groen.

@@ -1,6 +1,7 @@
 """Tests voor prijs-parse (fixture HTML, geen netwerk)."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from modellen_dashboard import prices
@@ -30,9 +31,25 @@ def test_parse_preserves_euro_currency():
     assert prices.parse_pricing_html("<tr><td>mistral-euro-latest</td><td>€ 1,5</td><td>$ 3,0</td></tr>") == {}
 
 
+def test_mixed_currency_row_does_not_consume_next_row():
+    html = '<tr><td>model-a-x</td><td>$ 1,0</td><td>€ 2,0</td></tr><tr><td>model-b-y</td><td>$ 3,0</td><td>$ 4,0</td></tr>'
+    parsed = prices.parse_pricing_html(html)
+    assert "model-a-x" not in parsed
+    assert parsed["model-b-y"]["input"] == 3.0
+    assert parsed["model-b-y"]["output"] == 4.0
+
+
 def test_parse_rejects_non_models():
     parsed = prices.parse_pricing_html("hello world $5 and $10 each")
     assert parsed == {}
+
+
+def test_load_rejects_malformed_price_shapes(tmp_path: Path):
+    path = tmp_path / "prices.json"
+    path.write_text("[]", encoding="utf-8")
+    assert prices.load(path) == {}
+    path.write_text(json.dumps({"version": 1, "models": {"bad": {"input": {}}, "good": {"input": 1.0}}}), encoding="utf-8")
+    assert set(prices.load(path)) == {"good"}
 
 
 def test_load_save_roundtrip(tmp_path: Path):

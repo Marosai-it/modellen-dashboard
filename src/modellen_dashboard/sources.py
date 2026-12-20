@@ -64,12 +64,23 @@ def catalog_entries(cache_path: Path = CATALOG_CACHE) -> tuple[dict[str, dict[st
             caps = m.get("capabilities") or {}
             if not isinstance(params, dict) or not isinstance(caps, dict):
                 return {}, "onverwacht cacheformaat"
+            label = m.get("label", mid)
+            aliases = m.get("aliases", [])
+            reasoning = params.get("reasoning")
+            if not isinstance(label, str):
+                return {}, "onverwacht cacheformaat"
+            if not isinstance(aliases, list) or not all(isinstance(alias, str) for alias in aliases):
+                return {}, "onverwacht cacheformaat"
+            if reasoning is not None and (
+                not isinstance(reasoning, list) or not all(isinstance(level, str) for level in reasoning)
+            ):
+                return {}, "onverwacht cacheformaat"
             entry = {
-                "label": m.get("label", mid),
+                "label": label,
                 "description": m.get("description", ""),
-                "aliases": m.get("aliases", []),
+                "aliases": aliases,
                 "max_context_length": m.get("max_context_length"),
-                "reasoning": params.get("reasoning"),
+                "reasoning": reasoning,
                 "temperature": params.get("temperature"),
                 "auto_compact_threshold": params.get("auto_compact_threshold"),
                 "vision": bool(caps.get("vision")),

@@ -91,6 +91,16 @@ def test_diff_ignores_price_refresh_metadata():
     assert [e for e in diff(old, new) if e.event == "price_changed"] == []
 
 
+def test_price_diff_normalizes_currency_and_ignores_none_to_value():
+    old = _snap("t1", {"m": ModelInfo(id="m", routes=["api"], price={"input": None, "output": 1.0})})
+    new = _snap("t2", {"m": ModelInfo(id="m", routes=["api"], price={"input": 2.0, "output": 1.0, "currency": "USD"})})
+    assert [e for e in diff(old, new) if e.event == "price_changed"] == []
+
+    old = _snap("t3", {"m": ModelInfo(id="m", routes=["api"], price={"input": 1.0})})
+    new = _snap("t4", {"m": ModelInfo(id="m", routes=["api"], price={"input": None})})
+    assert [e.event for e in diff(old, new) if e.event == "price_changed"] == ["price_changed"]
+
+
 def test_first_snapshot_has_no_model_events():
     new = _snap("t1", {"a": ModelInfo(id="a", routes=["api"])})
     assert diff(None, new) == []
@@ -203,6 +213,23 @@ def test_latest_skips_bad_model_and_validates_route_value_types(tmp_path: Path):
         raw[field] = value
         latest.write_text(json.dumps(raw), encoding="utf-8")
         assert load_latest(tmp_path) is None
+
+
+def test_latest_skips_nested_malformed_model_values(tmp_path: Path):
+    latest = tmp_path / "latest.json"
+    for field, value in (("catalog", {"reasoning": True}), ("price", {"input": {"bad": "shape"}})):
+        raw = {
+            "version": 2,
+            "models": {
+                "good": {"id": "good", "routes": ["api"]},
+                "bad": {"id": "bad", "routes": ["api"], field: value},
+            },
+            "routes_ok": {"api": True},
+            "routes_error": {},
+        }
+        latest.write_text(json.dumps(raw), encoding="utf-8")
+        snap = load_latest(tmp_path)
+        assert snap is not None and set(snap.models) == {"good"}
 
 
 def test_snapshot_retention_and_private_permissions(tmp_path: Path, monkeypatch):

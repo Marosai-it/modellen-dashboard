@@ -26,15 +26,28 @@ def now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="microseconds")
 
 
+def _valid_price(entry: Any) -> bool:
+    if not isinstance(entry, dict):
+        return False
+    for key in ("input", "output", "cached_input"):
+        value = entry.get(key)
+        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+            return False
+    currency = entry.get("currency")
+    return currency is None or isinstance(currency, str)
+
+
 def load(path: Path) -> dict[str, dict[str, Any]]:
     """{model_id: {input, output, cached_input, currency, source, updated}} of leeg."""
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            return {}
         models = raw.get("models", {})
         if raw.get("version") != PRICES_VERSION or not isinstance(models, dict):
             return {}
-        return {str(k): v for k, v in models.items() if isinstance(v, dict)}
-    except (OSError, ValueError):
+        return {str(k): v for k, v in models.items() if _valid_price(v)}
+    except (OSError, ValueError, TypeError, AttributeError):
         return {}
 
 
@@ -55,9 +68,9 @@ def save(path: Path, models: dict[str, dict[str, Any]], source: str) -> None:
 
 _PRICE_ROW = re.compile(
     r"(?P<model>[a-z0-9][a-z0-9.\-]*(?:-[a-z0-9.\-]+)*)"  # modelnaam
-    r"[\s\S]{0,200}?"
+    r"(?:(?![$€])[\s\S]){0,200}?"
     r"(?P<currency>\$|€)\s*(?P<input>\d+(?:[.,]\d+)?)"  # input per Mtok
-    r"[\s\S]{0,120}?"
+    r"(?:(?![$€])[\s\S]){0,120}?"
     r"(?P=currency)\s*(?P<output>\d+(?:[.,]\d+)?)",    # zelfde valuta voor output
     re.IGNORECASE,
 )

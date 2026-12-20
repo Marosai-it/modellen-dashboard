@@ -57,10 +57,30 @@ class ModelInfo:
             isinstance(route, str) and isinstance(ts, str) for route, ts in route_first_seen.items()
         ):
             raise ValueError("ongeldige route_first_seen")
-        if catalog is not None and not isinstance(catalog, dict):
-            raise ValueError("ongeldige catalogus-entry")
-        if price is not None and not isinstance(price, dict):
-            raise ValueError("ongeldige prijs-entry")
+        if catalog is not None:
+            if not isinstance(catalog, dict):
+                raise ValueError("ongeldige catalogus-entry")
+            if "label" in catalog and not isinstance(catalog["label"], str):
+                raise ValueError("ongeldig catalogus-label")
+            if "aliases" in catalog and (
+                not isinstance(catalog["aliases"], list)
+                or not all(isinstance(alias, str) for alias in catalog["aliases"])
+            ):
+                raise ValueError("ongeldige catalogus-aliassen")
+            reasoning = catalog.get("reasoning")
+            if reasoning is not None and (
+                not isinstance(reasoning, list) or not all(isinstance(level, str) for level in reasoning)
+            ):
+                raise ValueError("ongeldige reasoning")
+        if price is not None:
+            if not isinstance(price, dict):
+                raise ValueError("ongeldige prijs-entry")
+            for key in ("input", "output", "cached_input"):
+                value = price.get(key)
+                if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+                    raise ValueError("ongeldige prijswaarde")
+            if price.get("currency") is not None and not isinstance(price.get("currency"), str):
+                raise ValueError("ongeldige valuta")
         return cls(
             id=str(data["id"]),
             routes=list(routes),

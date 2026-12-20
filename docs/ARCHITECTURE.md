@@ -59,12 +59,12 @@ State-directories worden geforceerd op mode 0700 en state-bestanden op 0600. `lo
 ## Contracten (interfaces)
 
 - `readstate.py`: read-state in state-dir/read.json (prune bij load tegen history-IDs); `mark_read(path, events, ids|None=all)`; `inbox()` sorteert ongelezen events newest-first op geparste timestamp.
-- `app.py`: `run_collector()` geeft een `Popen` of `None`; `CollectorMonitor` voorkomt dubbele start en meldt running/ok/error. De GUI reloadt na process-exit, `--refresh` wacht synchroon. `collector.log` wordt per start afgekapt (0600). `view.event_slices()` scheidt de 50-event inbox van de volledige geschiedenis.
+- `app.py`: `run_collector()` geeft een `Popen` of `None`; `CollectorMonitor` voorkomt dubbele start en meldt running/ok/error. De GUI reloadt na process-exit, `--refresh` wacht synchroon. `collector.log` wordt per start afgekapt (0600). `view.event_slices()` sorteert eerst de volledige geschiedenis chronologisch en scheidt daarna de 50-event inbox van de volledige geschiedenis.
 - `lifespan.py`: `compute_lifespans(history, latest) -> list[LifespanRow]` — per alias: status, first/last, appearances, removals, flapping (≥2 nieuw én ≥1 weg), duur, per-route first_seen. Tab 'Levensduur' in de UI.
 - `model.py` (schema v2 sinds 2026-12-20): `ModelInfo(..., route_first_seen: dict[route, ts])`, `Snapshot(version=2, ts, prev_ts, models, routes_ok, routes_error)` (v1 migreert gracieus), `HistoryEvent(ts, route, event, model, detail, id, window)` — `id` = sha1(ts|route|event|model)[:12], `window` = detectie-venster `prev_ts..ts`.
 - `collector.collect(state_dir, routes=("catalog","api","oidc")) -> Snapshot`; serialiseert de volledige collect met `flock` op `state-dir/.collect.lock` (0600), inclusief timestamp, fetch, diff en state-writes.
 - `history.diff(old: Snapshot, new: Snapshot) -> list[HistoryEvent]`
-- `prices.load(path) -> dict[str, PriceEntry]`; `prices.refresh(path, fetcher=...) -> bool`
+- `prices.load(path) -> dict[str, PriceEntry]`; `prices.refresh(path, fetcher=...) -> bool`. Parser en loader valideren valuta en numerieke velden; een rij mag geen valutasymbolen uit een buurrij overnemen. Prijsdiffs vergelijken alleen `input`/`output`/`cached_input`/genormaliseerde `currency`, met ontbrekende valuta als USD en zonder events voor None→waarde.
 - CLI-contract collector: exit 0 bij succes (ook als een route faalt — dan `routes_ok[route]=false` + event `route_down`), exit 1 bij totale failure. Output: JSON summary op stdout.
 
 ## Prijzen (periodiek updaten)

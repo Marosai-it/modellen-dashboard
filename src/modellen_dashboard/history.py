@@ -20,6 +20,7 @@ from .model import HistoryEvent, Snapshot
 MAX_EVENTS = 2000
 MAX_SNAPSHOTS = 500
 ARCHIVE_NAME = "history-archive.jsonl"
+PRICE_FIELDS = ("input", "output", "cached_input", "currency")
 
 
 def ensure_private_dir(path: Path) -> None:
@@ -35,6 +36,27 @@ def parse_ts(ts: str) -> datetime | None:
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
     return parsed.astimezone(timezone.utc)
+
+
+def sort_events(events: list[HistoryEvent]) -> list[HistoryEvent]:
+    """Sorteer newest-first; legacy zonder ISO-ts behoudt omgekeerde bestandsvolgorde."""
+    fallback = datetime.min.replace(tzinfo=timezone.utc)
+
+    def key(item: tuple[int, HistoryEvent]):
+        index, event = item
+        parsed = parse_ts(event.ts)
+        return parsed is not None, parsed or fallback, index
+
+    return [event for _index, event in sorted(enumerate(events), key=key, reverse=True)]
+
+
+def _price_values(price: dict[str, Any] | None) -> dict[str, Any] | None:
+    if not price:
+        return None
+    return {
+        key: (price.get(key) or "USD") if key == "currency" else price.get(key)
+        for key in PRICE_FIELDS
+    }
 
 
 def diff(old: Snapshot | None, new: Snapshot) -> list[HistoryEvent]:
@@ -90,11 +112,14 @@ def diff(old: Snapshot | None, new: Snapshot) -> list[HistoryEvent]:
             if _healthy_both(route):
                 events.append(HistoryEvent(ts=new.ts, route=route, event="model_removed", model=mid, window=window))
         old_price, new_price = old_models[mid].price, new_models[mid].price
-        price_fields = ("input", "output", "cached_input", "currency")
-        old_values = {key: old_price.get(key) for key in price_fields} if old_price else None
-        new_values = {key: new_price.get(key) for key in price_fields} if new_price else None
-        # metadata zoals updated/source is geen prijswijziging; None→waarde geeft geen event
-        if old_values is not None and new_values is not None and old_values != new_values:
+        old_values, new_values = _price_values(old_price), _price_values(new_price)
+        # Metadata telt niet; een veld dat van onbekend (None) naar bekend gaat, is geen prijswijziging.
+        changed = old_values is not None and new_values is not None and any(
+            old_values[key] != new_values[key]
+            and not (old_values[key] is None and new_values[key] is not None)
+            for key in PRICE_FIELDS
+        )
+        if changed:
             events.append(
                 HistoryEvent(
                     ts=new.ts,

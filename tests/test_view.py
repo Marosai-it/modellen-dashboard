@@ -124,6 +124,26 @@ def test_event_slices_separate_inbox_from_full_history():
     assert event_slices(events, inbox_limit=0)[0] == []
 
 
+def test_event_slices_sort_full_history_before_limiting():
+    from datetime import datetime, timedelta, timezone
+    from modellen_dashboard.view import event_slices
+    base = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    events = [
+        HistoryEvent(ts=(base + timedelta(minutes=i)).isoformat(), route="api", event="model_new", model=f"m{i}")
+        for i in range(60)
+    ][::-1]  # bestand staat newest-first; een slice vóór sorteren zou m59 missen
+    inbox, all_events = event_slices(events)
+    assert len(inbox) == 50 and len(all_events) == 60
+    assert inbox[0].model == "m59" and all_events[0].model == "m59"
+    assert all_events[-1].model == "m0"
+
+
+def test_fmt_event_tolerates_malformed_detail():
+    for detail in ("[]", '{"old":5,"new":{"input":1}}', "not-json"):
+        event = HistoryEvent(ts="t", route="prices", event="price_changed", model="m", detail=detail)
+        assert "m" in fmt_event(event)
+
+
 def test_fmt_event_normaal():
     from modellen_dashboard.model import HistoryEvent
     ev = HistoryEvent(ts="2026-12-20T13:49:00+01:00", route="api", event="model_new", model="x-1")
