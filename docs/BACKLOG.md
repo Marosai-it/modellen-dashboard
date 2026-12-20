@@ -11,7 +11,7 @@ Open ideeën, nog niet gepland. Prioriteit P0 (risico/nu) → P4 (nice-to-have).
 
 ## P3 — latere features
 
-- **Prijs-geschiedenis per model**: `price_changed` events omzetten naar prijs over tijd (grafiek). Lokaal ontwerp: `docs/sessions/plans/plan-price-trends.md` (gitignored): voorstel voor kleine werkelijke-prijs-step-grafieken per model met tekstuele deltas en expliciete datagrenzen; archief en een observatie-log zijn vervolgscope.
+- **Prijs-geschiedenis per model**: `price_changed` events omzetten naar prijs over tijd (grafiek). Ontwerp: kleine werkelijke-prijs-stapgrafieken per model met tekstuele deltas en expliciete datagrenzen; archief en een observatie-log zijn vervolgscope.
 - **Route-uptime**: beschikbaarheid per route berekenen uit `route_down`/`route_up` events.
 - **Timeline-overzicht**: events per week/maand in een grafiek (`Gtk.DrawingArea`), met filter op type/route en zoekveld in events.
 - **Probe-on-demand**: voor een model in `/v1/models` maar niet in de catalogus een 1-token completion doen om te controleren of het echt antwoordt, eventueel met `base_model` uit de response. Dit is een POST en vereist expliciete menselijke goedkeuring per actie (NORMS regel 2).
@@ -25,20 +25,20 @@ Open ideeën, nog niet gepland. Prioriteit P0 (risico/nu) → P4 (nice-to-have).
 - **Export**: history exporteren naar CSV/JSON.
 - **Notificatie bij nieuwe alias**: `notify-send`, zoals mistral-model-watch doet, of die state als extra bron integreren.
 - **Events-titel**: "(van 50)" is de limit en niet het totale aantal events. Toon alleen 'N ongelezen' of maak de limit instelbaar (30/50/100/alles).
-- **Andere providers (voorwaardelijk)**: alleen na een concrete provider en use case. Vereist schema/provider-registry, ToS/auth/GET-only-review, consistentie met timers, SSRF/redirect-bescherming en secret-scan-uitbreiding. Lokaal ontwerp: `docs/sessions/plans/plan-dashboard-ideas.md` (gitignored); geen API-key-opslag of custom base-URL's in de UI zonder aparte security-beslissing.
+- **Andere providers (voorwaardelijk)**: alleen na een concrete provider en use case. Vereist schema/provider-registry, ToS/auth/GET-only-review, consistentie met timers, SSRF/redirect-bescherming en secret-scan-uitbreiding. Geen API-key-opslag of custom base-URL's in de UI zonder aparte security-beslissing.
 
 ## Gedeeltelijk geïmplementeerd
 
-- **Model-detailweergave (implementatie klaar, visuele review volgt)**: Details-knop opent een dialoog met initialenavatar, gewhiteliste metadata, routes, capabilities, prijzen, lifespan, een prijs-stapgrafiek en een model-tijdlijn. Lokaal ontwerp: `docs/sessions/plans/plan-model-detail.md` (gitignored); 180 tests groen. Geen raw dictionaries of credential-fragmenten.
 - **Route-propagatie (P3)**: per-route `first_seen` en de kolommen 'Eerst op api'/'Eerst op oidc' bestaan al. Een expliciete delta-view die toont welke route een nieuwe alias als eerste kreeg, is nog open.
 
 ## Bestaand gedrag — geen actie nodig, tenzij een override gewenst is
 
-- **Dark/light (P4)**: de app volgt het systeem al via libadwaita. Alleen een eigen handmatige override is nog niet geïmplementeerd.
+- **Dark/light (P4)**: de app volgt het systeem al via libadwaita. Een handmatige override is de eerste veilige instelling in WO-6.29.
 - **Basis filter/search (P3)**: zoeken op modelnaam/label, capability-filters en route-tabs zijn geïmplementeerd in WO-2.5 en WO-2.8. Uitgebreidere event-filters staan bij de timeline hierboven.
 
 ## Afgerond — niet meer open
 
+- **Model-detailweergave (P2)**: Details-knop opent een visueel beoordeelde dialoog met initialenavatar, gewhiteliste metadata, routes, capabilities, prijzen, lifespan, een prijs-stapgrafiek en een model-tijdlijn. Exact 180 tests collected en 180 passed, onafhankelijke review **SHIP** en visuele desktopacceptatie. Geen raw dictionaries of credential-fragmenten.
 - **Publiceren op GitHub (P2)**: publicatievoorbereiding, publieke repo en pushes zijn afgerond in WO-5.1 en vervolgsessies.
 - **Gelezen/ongelezen (P2)**: stabiele event-ID's, read-state, per-event toggles, select-all, 'als gelesen markeren', ongelezen-teller en dimmen zijn afgerond in WO-4.3 en vervolgfixes.
 - **Levensduur per alias (P2)**: first_seen/removed, duur en flapping-detectie zijn afgerond in WO-4.4. De optionele `first_seen_range` blijft een mogelijk verfijning, geen blokkade.

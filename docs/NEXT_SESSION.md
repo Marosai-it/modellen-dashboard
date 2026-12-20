@@ -4,7 +4,9 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
-- [ ] **WO-6.28 Model-detailweergave** — implementatie en reviewfixes klaar in lokale commits: pure builders, ModelCell, responsieve dialoog met initialenavatar, app-integratie, prijs-stapgrafiek en model-tijdlijn. Onafhankelijke reviewbevindingen over fallback-sluiten, theme-handlers, historische prijslabels, smalle vensters en tekstalternatieven zijn verwerkt, inclusief `close-request`, Escape, `has_observation`, een toetsenbordbare puntenlijst en `--dump-model`. 180 tests groen en secret-scan schoon. Wacht nog op jouw visuele desktopacceptatie vóór push. Geen collector-/schema-wijzigingen, netwerkcalls of raw dictionaries.
+- [x] **WO-6.28 Model-detailweergave** — ✅ 2026-12-20: pure builders, ModelCell, responsieve dialoog met initialenavatar, app-integratie, prijs-stapgrafiek en model-tijdlijn zijn geïmplementeerd. Reviewfixes omvatten `close-request`, Escape, theme-disconnect bij sluiten, `has_observation`, 320 px minimumbreedte, een toetsenbordbare puntenlijst en `--dump-model`. Exact 180 tests collected en 180 passed, secret-scan schoon, onafhankelijke review **SHIP** en visuele desktopacceptatie door de gebruiker. Geen collector-/schema-wijzigingen, netwerkcalls of raw dictionaries.
+
+- [ ] **WO-6.29 Veilige instellingen: thema-override** — plan een niet-geheim instellingenmenu met Systeem/Licht/Donker in `settings.json` (0600 buiten de repo), gevolgd door taal, refresh-interval en prijsmetric. Geen API-keys, provider-wijzigingen of andere providers.
 
 - [x] **WO-6.27 Update zonder upstream** — ✅ 2026-12-20: de Update-knop faalde met `git pull mislukt (exit 1)` omdat `main` geen upstream had geconfigureerd, terwijl HEAD en origin/main gelijk waren. `update_repo()` kiest nu expliciet `origin` (of de eerste remote) en de huidige branch in plaats van een kale `git pull --ff-only`. Een integratietest zonder upstream faalde vóór de fix en slaagt nu; hostile-output-redaction en detached-HEAD-foutafhandeling zijn ook getest. Volledige suite: 138 tests groen, secret-scan schoon.
 
@@ -77,13 +79,13 @@ Last updated: 2026-12-20
 - [x] **WO-3.1–3.3 Periodiek** — ✅ 2026-12-20: units gekopieerd naar ~/.config/systemd/user en timers draaien (quick 30 s, collect 5 min, prices dagelijks — geverifieerd via systemctl --user list-timers).
 - [x] **WO-4.4 Levensduur/flapping per alias** — ✅ 2026-12-20: `lifespan.py` (compute_lifespans: appearances/removals/flapping=weg+opnieuw, duur, per-route first_seen) + 4e tab 'Levensduur' in de ViewStack. Precies voor kortlevende test-aliases.
 
-## Slotblok (designincrement en review)
+## Slotblok (model-detail en review)
 
 - Datum: 2026-12-20
-- Waar gebleven: main bevat WO-6.1 t/m WO-6.23. Het goedgekeurde eerste designincrement is geïmplementeerd: schema v3, eerlijke statusformattering, GTK-componenten/thema’s, app-integratie, detailredactie en controlled interactietests. Het open werk verschuift naar visuele desktopacceptatie, push-goedkeuring en de bestaande BACKLOG.
-- Verificatie: de exacte eindtree heeft 133 tests groen en een schone secret-scan. Echte GTK-activatie, light/dark-kleuren, dialoogknoppen en event-races zijn getest. De onafhankelijke follow-up review ronde vier eindigt op **AKKOORD** zonder resterende blocker/major in de beoordeelde gevallen. Eerdere native desktop/systemd- en door de gebruiker bevestigde CI-checks blijven groen.
+- Waar gebleven: main bevat WO-6.1 t/m WO-6.28. Model-detail is geïmplementeerd en visueel geaccepteerd. Volgende: WO-6.29 voor een veilige thema-override, daarna taal/refresh/metric en prijs-history met archief.
+- Verificatie: exact 180 tests collected en 180 passed, secret-scan schoon, onafhankelijke review **SHIP** en visuelle desktopacceptatie door de gebruiker. Eerdere Actions-status is door de gebruiker groen bevestigd; nieuwe runs volgen na deze push.
 - De identiteitsrebase is voltooid. De tree was identiek aan pre-rebase `a966d0d` en alle commits gebruiken nu de geconfigureerde Git-identiteit. De backup blijft lokaal bewaard.
-- Pushstatus: code- en CI-wijzigingen tot en met `08a0195` staan op origin/main. De lokale commits voor WO-6.18 t/m WO-6.23 wachten op aparte push-goedkeuring. Live Mistral/OIDC en de live pricing-pagina zijn niet opnieuw getest.
-- Bekend/volgende: de ruwe snapshotheader is vervangen en onbetrouwbare route- en eventdetails zijn uit logs en UI geweerd. De nieuwe layout en interacties zijn geautomatiseerd getest, maar de gebruiker moet de visuele desktopacceptatie nog doen.
-- Volgende sessie: visuele desktopcheck door de gebruiker, daarna zo nodig laatste kleine fixes en expliciete push-goedkeuring; daarna BACKLOG: budget-tile (P2), speedcheck (P2), prijs-geschiedenis (P3), timeline (P3).
-- Blokkades: geen code-blokkades; visuele desktopacceptatie en push-goedkeuring zijn aan de gebruiker.
+- Pushstatus: WO-6.24 t/m WO-6.27 staan op origin/main. De WO-6.28-commits zijn onderdeel van deze push. Live Mistral/OIDC en de live pricing-pagina zijn niet opnieuw getest.
+- Bekend/volgende: veilige instellingen zonder credentials, prijs-history met expliciete bewaarde grenzen en archief als vervolg. Andere providers blijven voorwaardelijk en buiten scope.
+- Volgende sessie: werk WO-6.29 uit met een lokaal plan voor Systeem/Licht/Donker en vraag akkoord vóór implementatie.
+- Blokkades: geen code-blokkades; push- en CI-bevestiging volgen na deze push.
