@@ -6,7 +6,7 @@ Last updated: 2026-12-20
 
 ## Work orders
 
-- [ ] **WO-6.33 Repository-visibility documentatie** — 🟡 2026-12-20: de repo is na session-close commit `9b3ed82` private gemaakt. Visibility-teksten in gedeelde docs worden lokaal bijgewerkt naar private met behoud van alle strikte secret-, credential- en sharing-regels voor latere deling. De CI-status van `9b3ed82` is niet geverifieerd en wordt niet groen genoemd. Er is geen gedragswijziging in code of credentials. Docsreview: onafhankelijke audit **SHIP**. De exacte staged tree doorstond 200 tests en de secret-scan. Commit/push is goedgekeurd; CI-evidence volgt alleen via geautoriseerde kanalen.
+- [x] **WO-6.33 Repository-visibility documentatie** — ✅ 2026-12-20: actuele docs markeren de repo private met behoud van alle strikte secret-, credential- en sharing-regels voor latere deling. Oudere publicatieanalyse en work-order-historie blijven historisch. Er is geen code- of credentialgedragswijziging. De exacte staged tree doorstond 200 tests en de secret-scan; onafhankelijke visibility-audit: **SHIP**. Visibility-commit `11a48c0` is gepusht en de gebruiker rapporteert Actions **Success** met een totale duur van **19 s**. MD-001 en MD-002 blijven open voor afzonderlijke implementatie.
 
 Na afronding van WO-6.33 is er geen actieve work order. Kies bij de volgende sessie een item uit `docs/BACKLOG.md`; MD-001 en MD-002 hebben geaccepteerde designs, maar implementatie vereist een nieuwe goedkeuring.
 
@@ -91,13 +91,12 @@ Na afronding van WO-6.33 is er geen actieve work order. Kies bij de volgende ses
 - [x] **WO-3.1–3.3 Periodiek** — ✅ 2026-12-20: units gekopieerd naar ~/.config/systemd/user en timers draaien (quick 30 s, collect 5 min, prices dagelijks — geverifieerd via systemctl --user list-timers).
 - [x] **WO-4.4 Levensduur/flapping per alias** — ✅ 2026-12-20: `lifespan.py` (compute_lifespans: appearances/removals/flapping=weg+opnieuw, duur, per-route first_seen) + 4e tab 'Levensduur' in de ViewStack. Precies voor kortlevende test-aliases.
 
-## Slotblok (WO-6.33 visibility)
+## Slotblok (na WO-6.33)
 
 - Datum: 2026-12-20
-- Waar gebleven: session-close commit `9b3ed82` is gepusht en via SSH en de geauthenticeerde connector bevestigd. De repo is daarna private gemaakt; de CI-status van die commit is **niet geverifieerd**. WO-6.33 heeft goedkeuring voor een docscommit en push; de push en CI-evidence worden afzonderlijk vastgelegd.
-- Wijziging: actuele visibility-teksten worden private, met behoud van alle strikte secret-, credential- en sharing-regels voor latere deling. Oudere publicatieanalyse en work-order-historie blijven historisch en worden niet herschreven. Geen code- of credentialgedragswijziging.
-- Privacy: de private instelling wordt niet omzeild met anonieme requests. Geen env-bestanden, live output of benchmarks gelezen of uitgevoerd.
-- Verificatie: de exacte staged tree doorstond 200 tests en de secret-scan; onafhankelijke visibility-audit: **SHIP**.
-- Open: de goedgekeurde push en CI-evidence via geautoriseerde kanalen. De CI van `9b3ed82` blijft niet geverifieerd.
-- Volgende: MD-001-implementatie, MD-002 producer/loader/UI en andere BACKLOG-items, telkens na expliciete goedkeuring.
-- Blokkades: CI-verificatie is beperkt door de private visibility; verder geen code-blokkades.
+- Status: WO-6.33 is afgerond en gepusht; er is geen actieve work order. De repo is private en alle strikte secret-, credential- en sharing-regels blijven bindend. De CI van de eerdere session-close commit `9b3ed82` blijft niet geverifieerd.
+- Wijziging: actuele docs markeren private visibility; oudere publicatieanalyse en work-order-historie blijven historisch. Er is geen code- of credentialgedragswijziging.
+- Verificatie: de exacte staged tree doorstond 200 tests en de secret-scan; onafhankelijke visibility-audit: **SHIP**. Visibility-commit `11a48c0` is gepusht en de gebruiker rapporteert Actions **Success** met een totale duur van **19 s**. De docs-only close-out-run wordt lokaal gelogd.
+- Open voor een volgende sessie: MD-001-implementatie en MD-002 producer/loader/UI, plus andere BACKLOG-items, telkens na expliciete goedkeuring.
+- Privacy: geen env-bestanden, live output of benchmarks gelezen of uitgevoerd; de private instelling is niet omzeild met anonieme requests.
+- Blokkades: geen voor deze docs-close-out; nieuwe implementatie vereist een aparte goedkeuring.
