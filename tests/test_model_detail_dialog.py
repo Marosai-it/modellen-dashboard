@@ -27,6 +27,7 @@ from modellen_dashboard.sources import ROUTES  # noqa: E402
 from modellen_dashboard.view import build_model_detail  # noqa: E402
 
 TS = "2026-12-20T10:00:00+00:00"
+T2 = "2026-12-21T10:00:00+00:00"
 CSS_PATH = Path(__file__).parents[1] / "src" / "modellen_dashboard" / "style.css"
 
 
@@ -82,9 +83,9 @@ def _info(full: bool = True) -> ModelInfo:
     )
 
 
-def _snapshot(info: ModelInfo) -> Snapshot:
+def _snapshot(info: ModelInfo, ts=TS) -> Snapshot:
     return Snapshot(
-        ts=TS,
+        ts=ts,
         models={info.id: info},
         routes_ok={route: True for route in ROUTES},
         routes_error={route: "" for route in ROUTES},
@@ -108,6 +109,31 @@ def _detail(info: ModelInfo, event_count: int = 1):
         ))
     lifespan = LifespanRow(model=info.id, status="actief", first_seen=TS, last_seen=TS, duration_s=60)
     return build_model_detail(info, lifespan, events, _snapshot(info))
+
+
+def _price_event(ts: str, metric: str, old, new, old_currency="USD", new_currency=None) -> HistoryEvent:
+    new_currency = new_currency or old_currency
+    return HistoryEvent(
+        ts=ts,
+        route="prices",
+        event="price_changed",
+        model="m",
+        detail=json.dumps({
+            "old": {metric: old, "currency": old_currency},
+            "new": {metric: new, "currency": new_currency},
+        }),
+    )
+
+
+def _chart_info() -> ModelInfo:
+    return ModelInfo(
+        id="m",
+        routes=["api"],
+        first_seen=TS,
+        last_seen=T2,
+        catalog={"label": "Model"},
+        price={"input": 0.7, "output": 0.8, "cached_input": 0.1, "currency": "EUR"},
+    )
 
 
 def test_detail_dialog_shows_identity_routes_prices_and_timeline():
@@ -172,16 +198,94 @@ def test_detail_dialog_avatar_contrast_in_light_and_dark():
     dialog = ModelDetailDialog(_detail(_info()))
     dialog.present()
     _drain()
+    draws = []
+    dialog.price_chart.queue_draw = lambda: draws.append(True)
     try:
         assert _rgb(dialog.avatar) == (247, 245, 242)
         style_manager.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
         _drain()
         assert dialog.theme_root.has_css_class("dark")
         assert _rgb(dialog.avatar) == (28, 26, 25)
+        assert draws
     finally:
         dialog.close()
         GLib.usleep(250000)
         _drain()
         Gtk.StyleContext.remove_provider_for_display(display, provider)
         style_manager.set_color_scheme(original_scheme)
+        _drain()
+
+
+def test_dialog_price_chart_metric_and_currency_selection():
+    info = _chart_info()
+    events = [
+        _price_event(TS, "input", 1.0, 0.9),
+        _price_event(T2, "input", 0.9, 0.7, new_currency="EUR"),
+        _price_event(TS, "output", 2.0, 2.1),
+        _price_event(T2, "output", 2.1, 0.8, new_currency="EUR"),
+    ]
+    detail = build_model_detail(info, None, events, _snapshot(info, T2))
+    dialog = ModelDetailDialog(detail)
+    dialog.present()
+    _drain()
+    try:
+        assert dialog.metric_drop.get_selected() == 0
+        assert dialog.currency_drop.get_model().get_n_items() == 2
+        assert dialog.price_chart.series.metric == "input"
+        assert dialog.price_chart.series.currency == "EUR"
+
+        dialog.metric_drop.set_selected(1)
+        _drain()
+        assert dialog.price_chart.series.metric == "output"
+        assert dialog.price_chart.series.currency == "EUR"
+
+        dialog.currency_drop.set_selected(1)
+        _drain()
+        assert dialog.price_chart.series.currency == "USD"
+        assert dialog.price_chart.series.is_current is False
+    finally:
+        dialog.close()
+        GLib.usleep(250000)
+        _drain()
+
+
+def test_dialog_price_chart_empty_and_warning_states():
+    dialog = ModelDetailDialog(_detail(_chart_info(), event_count=0))
+    dialog.present()
+    _drain()
+    try:
+        assert dialog.price_chart.get_visible()
+        assert not dialog.chart_empty.get_visible()
+        assert "Geen prijswijzigingen" in dialog.chart_summary.get_text()
+    finally:
+        dialog.close()
+        GLib.usleep(250000)
+        _drain()
+
+    info = _chart_info()
+    info.price = None
+    info.catalog = None
+    dialog = ModelDetailDialog(build_model_detail(info, None, [], _snapshot(info, T2)))
+    dialog.present()
+    _drain()
+    try:
+        assert not dialog.price_chart.get_visible()
+        assert dialog.chart_empty.get_visible()
+        assert "Geen prijsdata" in dialog.chart_empty.get_text()
+    finally:
+        dialog.close()
+        GLib.usleep(250000)
+        _drain()
+
+    info = _chart_info()
+    event = _price_event(T2, "input", None, 0.7, old_currency="EUR")
+    dialog = ModelDetailDialog(build_model_detail(info, None, [event], _snapshot(info, T2)))
+    dialog.present()
+    _drain()
+    try:
+        assert dialog.chart_warnings.get_visible()
+        assert "Basis" in dialog.chart_warnings.get_text()
+    finally:
+        dialog.close()
+        GLib.usleep(250000)
         _drain()

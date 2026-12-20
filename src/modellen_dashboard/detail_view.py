@@ -11,7 +11,14 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk, Pango  # noqa: E402
 
 from .history import parse_ts  # noqa: E402
-from .view import ModelDetail, PriceSeries, TimelineEvent, _fmt_price, _format_timestamp  # noqa: E402
+from .view import (  # noqa: E402
+    ModelDetail,
+    PriceHistory,
+    PriceSeries,
+    TimelineEvent,
+    _fmt_price,
+    _format_timestamp,
+)
 
 
 _HAS_ADW_DIALOG = hasattr(Adw, "Dialog")
@@ -213,6 +220,7 @@ class ModelDetailDialog(_DIALOG_BASE):
         content.append(self._build_header())
         content.append(self._build_routes())
         content.append(self._build_overview())
+        content.append(self._build_price_history())
         content.append(self._build_events())
 
         self.style_manager = Adw.StyleManager.get_default()
@@ -245,6 +253,9 @@ class ModelDetailDialog(_DIALOG_BASE):
             self.theme_root.add_css_class("dark")
         else:
             self.theme_root.remove_css_class("dark")
+        chart = getattr(self, "price_chart", None)
+        if chart is not None:
+            chart.queue_draw()
 
     def _section(self, title: str) -> Gtk.Box:
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
@@ -388,6 +399,94 @@ class ModelDetailDialog(_DIALOG_BASE):
                 self._kv(lifespan, f"Eerst op {route.label}", value)
         flow.append(lifespan)
         return flow
+
+    def _build_price_history(self) -> Gtk.Box:
+        section = self._section("Prijsverloop en historie")
+        controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        controls.append(self._text_label("Metric"))
+        self.metric_drop = Gtk.DropDown.new_from_strings([
+            history.metric.replace("_", " ").capitalize()
+            for history in self.detail.price_history
+        ])
+        self.metric_drop.set_hexpand(True)
+        self.metric_drop.set_selected(0)
+        self.metric_drop.connect("notify::selected", self._on_metric_changed)
+        controls.append(self.metric_drop)
+        controls.append(self._text_label("Valuta"))
+        self.currency_drop = Gtk.DropDown.new_from_strings([])
+        self.currency_drop.set_hexpand(True)
+        self.currency_drop.connect("notify::selected", self._on_currency_changed)
+        controls.append(self.currency_drop)
+        section.append(controls)
+        self.chart_summary = self._text_label("", "detail-subtitle")
+        section.append(self.chart_summary)
+        self.price_chart = PriceChart()
+        section.append(self.price_chart)
+        self.chart_empty = self._text_label("", "detail-subtitle")
+        section.append(self.chart_empty)
+        self.chart_warnings = self._text_label("", "detail-subtitle")
+        section.append(self.chart_warnings)
+        self._on_metric_changed()
+        return section
+
+    def _selected_history(self) -> PriceHistory | None:
+        index = self.metric_drop.get_selected()
+        if index < 0 or index >= len(self.detail.price_history):
+            return None
+        return self.detail.price_history[index]
+
+    def _on_metric_changed(self, *_args) -> None:
+        history = self._selected_history()
+        if history is None:
+            return
+        currencies = [series.currency for series in history.series]
+        self.currency_drop.set_model(Gtk.StringList.new(currencies or ["Onbekend"]))
+        selected = next(
+            (index for index, series in enumerate(history.series) if series.is_current),
+            0,
+        )
+        self.currency_drop.set_selected(selected)
+        self._on_currency_changed()
+
+    def _on_currency_changed(self, *_args) -> None:
+        history = self._selected_history()
+        if history is None:
+            return
+        index = self.currency_drop.get_selected()
+        series = history.series[index] if 0 <= index < len(history.series) else None
+        self.price_chart.set_series(series)
+        self.chart_summary.set_text(self._series_summary(history, series))
+        warnings = list(history.warnings)
+        if series is not None and series.has_gaps and not warnings:
+            warnings.append("De reeks bevat gaps of onvolledige data.")
+        self.chart_warnings.set_text("\n".join(warnings))
+        self.chart_warnings.set_visible(bool(warnings))
+        empty = series is None or not series.points
+        self.price_chart.set_visible(not empty)
+        self.chart_empty.set_visible(empty)
+        if empty:
+            self.chart_empty.set_text("Geen prijsdata voor deze metric en valuta in de bewaarde historie.")
+
+    def _series_summary(self, history: PriceHistory, series: PriceSeries | None) -> str:
+        metric = history.metric.replace("_", " ").capitalize()
+        if series is None or not series.points:
+            return f"{metric}: geen prijsdata in de bewaarde historie."
+        current = (
+            _fmt_price(series.current_value, series.currency)
+            if series.current_value is not None else "Niet bekend"
+        )
+        delta = (
+            f"{series.absolute_delta:+g} {series.currency}/Mtok"
+            if series.absolute_delta is not None else "niet bekend"
+        )
+        percent = f"{series.percent_delta:+.1f}%" if series.percent_delta is not None else "niet beschikbaar"
+        if series.status == "no_changes":
+            status = "Geen prijswijzigingen in de bewaarde historie."
+        else:
+            status = f"Periode: {_format_timestamp(series.start_ts)} – {_format_timestamp(series.end_ts)}."
+        if series.baseline_estimated:
+            status += " Delta vanaf eerste geldige wijziging."
+        return f"{metric}: {current} · Delta {delta} ({percent}) · {status}"
 
     def _build_events(self) -> Gtk.Box:
         section = self._section("Tijdlijn voor dit model")
