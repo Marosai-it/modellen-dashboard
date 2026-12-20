@@ -45,7 +45,7 @@ def catalog_entries(cache_path: Path = CATALOG_CACHE) -> tuple[dict[str, dict[st
     try:
         raw = json.loads(cache_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        return {}, f"{type(exc).__name__}: {exc}"
+        return {}, type(exc).__name__
     merged: dict[str, dict[str, Any]] = {}
     sources: dict[str, list[str]] = {}
     if not isinstance(raw, dict) or not raw:
@@ -121,7 +121,7 @@ def api_models() -> tuple[list[str], str]:
         try:
             return route.api_catalog(), ""
         except Exception as exc:
-            return [], f"{type(exc).__name__}: {exc}"
+            return [], type(exc).__name__
     try:
         connection = http.client.HTTPSConnection(API_ORIGIN, timeout=15)
         try:
@@ -134,7 +134,7 @@ def api_models() -> tuple[list[str], str]:
         finally:
             connection.close()
     except Exception as exc:
-        return [], f"{type(exc).__name__}: {exc}"
+        return [], type(exc).__name__
 
 
 def oidc_models() -> tuple[list[str], str]:
@@ -145,4 +145,4 @@ def oidc_models() -> tuple[list[str], str]:
     try:
         return route.catalog("oidc"), ""
     except Exception as exc:
-        return [], f"{type(exc).__name__}: {exc}"
+        return [], type(exc).__name__

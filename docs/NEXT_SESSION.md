@@ -6,7 +6,7 @@ Last updated: 2026-12-20
 
 - [ ] **WO-6.23 Controlled GTK-integratietests** — leg de echte applicatie-activatie, no-data/gezonde overgangen, Alle routes, lees-markering, update-races, dialogen, thema-kleuren en heractivering vast in controlled widget-tests.
 
-- [ ] **WO-6.22 Error- en detailredactie** — maak onverwachte exceptions type-only, redigeer collector-JSON en render geen onbetrouwbare eventdetails; behoud gestructureerde prijzen met numerieke/valuta-validatie en synthetische secret-tests.
+- [x] **WO-6.22 Error- en detailredactie** — ✅ 2026-12-20: onverwachte exceptions worden type-only; collector-JSON toont geen ruwe route- of eventdetails meer. `fmt_event()` rendert alleen een vaste recovery-marker of gevalideerde prijsvelden (numeriek, USD/EUR) met een vaste fallback. Synthetische secret-tests dekken sources, collector-output en UI. Exacte staged tree: 129 tests groen en secret-scan schoon.
 
 - [x] **WO-6.21 App-integratie** — ✅ 2026-12-20: samenvatting- en operatieband, echte Alle-routes-pagina als standaard en CLI `all`→`None`, actiehiërarchie met busy/disabled-states en Update-bevestiging, notify::dark op de gemeenschappelijke root, en events onder de stack zonder auto-open. Collectorfouten krijgen voorrang op generieke leegcopy; Geschiedenis werkt direct bij na markeren. Exacte staged tree: 125 tests groen, secret-scan schoon en echte GTK-activatie- en heractivatie-smoke groen. Uitgebreide interactietests volgen in WO-6.23, detailredactie in WO-6.22.
 
@@ -70,10 +70,10 @@ Last updated: 2026-12-20
 ## Slotblok (documentatie- en designreview)
 
 - Datum: 2026-12-20
-- Waar gebleven: main bevat WO-6.1 t/m WO-6.21. Schema v3, pure statusformattering, GTK-componenten/thema’s en de app-integratie zijn klaar. Detailredactie (WO-6.22) en de uitgebreide controlled GTK-interactietests (WO-6.23) zijn afsplitsing van dezelfde designincrement om de diff-norm te halen.
-- Verificatie: de exact staged WO-6.21-tree heeft 125 tests groen, een schone secret-scan en een echte GTK-activatie- en heractivatie-smoke. Eerdere component-, native desktop/systemd- en door de gebruiker bevestigde CI-/visuele checks blijven groen.
+- Waar gebleven: main bevat WO-6.1 t/m WO-6.22. Schema v3, statusformattering, GTK-componenten/thema’s, app-integratie en detailredactie zijn klaar. Alleen de uitgebreide controlled GTK-interactietests (WO-6.23) zijn als aparte test-work order overgebleven om de diff-norm te halen.
+- Verificatie: de exact staged WO-6.22-tree heeft 129 tests groen en een schone secret-scan. De WO-6.21-tree had 125 tests plus een echte GTK-activatie- en heractivatie-smoke. Eerdere component-, native desktop/systemd- en door de gebruiker bevestigde CI-/visuele checks blijven groen.
 - De identiteitsrebase is voltooid. De tree was identiek aan pre-rebase `a966d0d` en alle commits gebruiken nu de geconfigureerde Git-identiteit. De backup blijft lokaal bewaard.
-- Pushstatus: code- en CI-wijzigingen tot en met `08a0195` staan op origin/main. De lokale commits voor WO-6.18 t/m WO-6.21 wachten op aparte push-goedkeuring. Live Mistral/OIDC en de live pricing-pagina zijn niet opnieuw getest.
-- Bekend/volgende: de ruwe snapshotheader is vervangen. Onbetrouwbare route- en eventdetails worden in WO-6.22 uit logs en UI geweerd; WO-6.23 legt de GTK-interacties geautomatiseerd vast.
-- Volgende sessie: rond WO-6.22 en WO-6.23 af en laat de gezamenlijke eindtree opnieuw reviewen; daarna BACKLOG: budget-tile (P2), speedcheck (P2), prijs-geschiedenis (P3), timeline (P3).
+- Pushstatus: code- en CI-wijzigingen tot en met `08a0195` staan op origin/main. De lokale commits voor WO-6.18 t/m WO-6.22 wachten op aparte push-goedkeuring. Live Mistral/OIDC en de live pricing-pagina zijn niet opnieuw getest.
+- Bekend/volgende: de ruwe snapshotheader is vervangen en onbetrouwbare route- en eventdetails zijn uit logs en UI geweerd. WO-6.23 legt de GTK-interacties geautomatiseerd vast.
+- Volgende sessie: rond WO-6.23 af en laat de gezamenlijke eindtree opnieuw reviewen; daarna BACKLOG: budget-tile (P2), speedcheck (P2), prijs-geschiedenis (P3), timeline (P3).
 - Blokkades: een onafhankelijke follow-up review van de gezamenlijke eindtree staat nog gepland.

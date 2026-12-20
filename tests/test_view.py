@@ -160,6 +160,23 @@ def test_fmt_event_tolerates_malformed_detail():
         assert "m" in fmt_event(event)
 
 
+def test_fmt_event_never_renders_untrusted_detail():
+    import json
+    secret = "Bearer fake-secret-token"
+    route_event = HistoryEvent(ts="t", route="api", event="route_down", detail=secret)
+    assert secret not in fmt_event(route_event)
+    price_details = (
+        secret,
+        json.dumps({"old": {"input": 1, "currency": secret}, "new": {"input": 0.5, "currency": secret}}),
+        json.dumps({"old": {"input": secret}, "new": {"input": 0.5}}),
+    )
+    for detail in price_details:
+        event = HistoryEvent(ts="t", route="prices", event="price_changed", model="m", detail=detail)
+        text = fmt_event(event)
+        assert secret not in text and "{" not in text
+        assert "prijsdetails onleesbaar" in text
+
+
 def test_fmt_event_normaal():
     from modellen_dashboard.model import HistoryEvent
     ev = HistoryEvent(ts="2026-12-20T13:49:00+01:00", route="api", event="model_new", model="x-1")

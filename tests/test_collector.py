@@ -11,7 +11,7 @@ import pytest
 
 from modellen_dashboard import collector, sources
 from modellen_dashboard.history import load_history, load_latest
-from modellen_dashboard.model import Snapshot
+from modellen_dashboard.model import HistoryEvent, Snapshot
 
 
 def _fake_catalog() -> tuple[dict, str]:
@@ -144,6 +144,30 @@ def test_main_cli_exit_codes(tmp_path: Path, monkeypatch, capsys):
     assert rc == 0
     out = json.loads(capsys.readouterr().out)
     assert out["routes_ok"] == {"api": True, "oidc": True, "catalog": True}  # catalog overgenomen
+
+
+def test_main_redacts_exception_and_route_details(tmp_path: Path, monkeypatch, capsys):
+    secret = "Bearer fake-secret-token"
+
+    def _fail(*_args, **_kwargs):
+        raise RuntimeError(secret)
+
+    monkeypatch.setattr(collector, "collect", _fail)
+    assert collector.main(["--state-dir", str(tmp_path), "--routes", "api"]) == 1
+    raw = capsys.readouterr().out
+    assert secret not in raw and json.loads(raw)["error"] == "RuntimeError"
+
+    snapshot = Snapshot(
+        ts="t", models={}, routes_ok={"api": False}, routes_error={"api": secret},
+    )
+    event = HistoryEvent(ts="t", route="api", event="route_down", detail=secret)
+    monkeypatch.setattr(collector, "collect", lambda *_args, **_kwargs: (snapshot, [event]))
+    assert collector.main(["--state-dir", str(tmp_path), "--routes", "api"]) == 1
+    raw = capsys.readouterr().out
+    payload = json.loads(raw)
+    assert secret not in raw
+    assert payload["routes_error"]["api"] == "zie latest.json"
+    assert payload["events"][0]["detail"] == ""
 
 
 def test_quick_run_keeps_catalog_models_no_flap(tmp_path: Path, monkeypatch):

@@ -109,3 +109,41 @@ def test_api_models_http_error(monkeypatch):
     monkeypatch.setattr(sources.http.client, "HTTPSConnection", _ErrConn)
     ids, error = sources.api_models()
     assert ids == [] and "401" in error
+
+
+def test_unexpected_route_exceptions_return_type_only(monkeypatch):
+    secret = "Bearer fake-secret-token"
+
+    class _FakeRoute:
+        def api_catalog(self):
+            raise RuntimeError(secret)
+
+        def catalog(self, _route):
+            raise RuntimeError(secret)
+
+    monkeypatch.setenv("MISTRAL_API_KEY", "test-key-123")
+    monkeypatch.setattr(sources, "_mistral_route", lambda: _FakeRoute())
+    for call in (sources.api_models, sources.oidc_models):
+        ids, error = call()
+        assert ids == [] and error == "RuntimeError" and secret not in error
+
+
+def test_stdlib_and_catalog_errors_do_not_leak_exception_text(monkeypatch):
+    secret = "private-marker-123"
+    monkeypatch.setenv("MISTRAL_API_KEY", "test-key-123")
+    monkeypatch.setattr(sources, "_mistral_route", lambda: None)
+
+    class _SecretConnection:
+        def __init__(self, *_args, **_kwargs):
+            raise RuntimeError(secret)
+
+    monkeypatch.setattr(sources.http.client, "HTTPSConnection", _SecretConnection)
+    _ids, error = sources.api_models()
+    assert error == "RuntimeError" and secret not in error
+
+    def _fail_read(*_args, **_kwargs):
+        raise OSError(secret)
+
+    monkeypatch.setattr(sources.Path, "read_text", _fail_read)
+    entries, error = sources.catalog_entries(sources.Path("catalog.json"))
+    assert entries == {} and error == "OSError" and secret not in error

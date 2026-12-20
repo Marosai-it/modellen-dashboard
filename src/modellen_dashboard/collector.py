@@ -195,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
             args.refresh_prices and not args.quick,
         )
     except Exception as exc:
-        print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}))
+        print(json.dumps({"ok": False, "error": type(exc).__name__}))
         return 1
 
     ok = any(snapshot.routes_ok.get(route, False) for route in routes)
@@ -204,8 +204,11 @@ def main(argv: list[str] | None = None) -> int:
         "ts": snapshot.ts,
         "models": len(snapshot.models),
         "routes_ok": snapshot.routes_ok,
-        "routes_error": {k: v for k, v in snapshot.routes_error.items() if v},
-        "events": [e.to_dict() for e in events],
+        "routes_error": {k: "zie latest.json" for k, v in snapshot.routes_error.items() if v},
+        "events": [
+            {**e.to_dict(), "detail": e.detail if e.event == "price_changed" or e.detail == "route_recovery" else ""}
+            for e in events
+        ],
     }
     print(json.dumps(summary, ensure_ascii=False))
     return 0 if ok else 1

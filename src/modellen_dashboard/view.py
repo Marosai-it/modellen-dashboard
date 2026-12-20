@@ -276,10 +276,10 @@ def fmt_event(event: HistoryEvent) -> str:
     """Leesbare event-regel; price_changed-detail (JSON) wordt mooi geformatteerd."""
     import json as _json
 
-    detail = event.detail
+    detail = "route_recovery" if event.detail == "route_recovery" else ""
     if event.event == "price_changed":
         try:
-            parsed = _json.loads(detail)
+            parsed = _json.loads(event.detail)
             if not isinstance(parsed, dict):
                 raise ValueError("price detail is geen object")
             old, new = parsed.get("old"), parsed.get("new")
@@ -289,12 +289,17 @@ def fmt_event(event: HistoryEvent) -> str:
             for field, label in (("input", "in"), ("output", "uit"), ("cached_input", "cache")):
                 o, n = old.get(field), new.get(field)
                 if o != n and not (o is None and n is not None):
-                    old_symbol = _currency_symbol(old.get("currency"))
-                    new_symbol = _currency_symbol(new.get("currency"))
+                    if any(v is not None and (isinstance(v, bool) or not isinstance(v, (int, float))) for v in (o, n)):
+                        raise ValueError("niet-numerieke prijs")
+                    currencies = (old.get("currency", "USD"), new.get("currency", "USD"))
+                    if any(not isinstance(c, str) or c.upper() not in ("USD", "EUR") for c in currencies):
+                        raise ValueError("onbekende valuta")
+                    old_symbol = _currency_symbol(currencies[0])
+                    new_symbol = _currency_symbol(currencies[1])
                     parts.append(f"{label}: {old_symbol}{o} → {new_symbol}{n}")
             detail = ", ".join(parts) if parts else "prijs"
         except (ValueError, TypeError, AttributeError):
-            pass
+            detail = "prijsdetails onleesbaar"
     return f"{event.ts[:19]}  [{event.route}] {event.event}  {event.model}  {detail}".rstrip()
 
 
