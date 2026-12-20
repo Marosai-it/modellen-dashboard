@@ -135,3 +135,69 @@
 .dashboard.dark .model-link:focus-visible {
   outline-color: #F2A65A;
 }
+.detail-title {
+  font-size: 22px;
+  font-weight: 700;
+}
+.detail-subtitle {
+  font-size: 13px;
+}
+.section-title,
+.timeline-text {
+  font-size: 16px;
+  font-weight: 700;
+}
+.detail-badge,
+.route-chip {
+  background-color: #FFFFFF;
+  color: #24211F;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.dashboard.dark .detail-badge,
+.dashboard.dark .route-chip {
+  background-color: #282523;
+  color: #F5F2EF;
+}
+.detail-recommended {
+  background-color: #9C3D12;
+  color: #F7F5F2;
+}
+.dashboard.dark .detail-recommended {
+  background-color: #F2A65A;
+  color: #1C1A19;
+}
+.detail-status-actief {
+  background-color: #E7F3EB;
+  color: #24211F;
+}
+.dashboard.dark .detail-status-actief {
+  background-color: #23402E;
+  color: #F5F2EF;
+}
+.detail-status-verdwenen {
+  background-color: #FBEAE7;
+  color: #24211F;
+}
+.dashboard.dark .detail-status-verdwenen {
+  background-color: #4A2D28;
+  color: #F5F2EF;
+}
+.model-avatar {
+  background-color: #9C3D12;
+  color: #F7F5F2;
+  border-radius: 28px;
+  font-size: 18px;
+  font-weight: 700;
+}
+.dashboard.dark .model-avatar {
+  background-color: #F2A65A;
+  color: #1C1A19;
+}
+.numeric {
+  font-variant-numeric: tabular-nums;
+}
+.timeline-icon {
+  min-width: 24px;
+  font-weight: 700;
+}

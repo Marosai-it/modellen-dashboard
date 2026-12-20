@@ -1,0 +1,278 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+
+from gi.repository import Adw, Gtk, Pango  # noqa: E402
+
+from .view import ModelDetail, TimelineEvent, _format_timestamp  # noqa: E402
+
+
+_HAS_ADW_DIALOG = hasattr(Adw, "Dialog")
+_DIALOG_BASE = Adw.Dialog if _HAS_ADW_DIALOG else Gtk.Window
+_TIMELINE_ICONS = {
+    "model_new": "★",
+    "model_removed": "✕",
+    "price_down": "▼",
+    "price_up": "▲",
+    "price_change": "◆",
+    "currency": "⇄",
+    "route_up": "↻",
+    "route_down": "!",
+}
+
+
+class ModelDetailDialog(_DIALOG_BASE):
+    """Modal model-detailweergave met lokale data en responsieve secties."""
+
+    def __init__(self, detail: ModelDetail, on_close: Callable | None = None):
+        super().__init__()
+        self.detail = detail
+        self.on_close = on_close
+        self._events_expanded = False
+        self._theme_handler = 0
+        self.set_title(detail.name)
+        if _HAS_ADW_DIALOG:
+            self.set_content_width(1040)
+            self.set_content_height(760)
+        else:
+            self.set_default_size(1040, 760)
+            self.set_modal(True)
+
+        self.theme_root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.theme_root.add_css_class("dashboard")
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
+        content.add_css_class("dashboard-content")
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_child(content)
+        scrolled.set_vexpand(True)
+        self.theme_root.append(scrolled)
+        self.set_child(self.theme_root)
+        content.append(self._build_header())
+        content.append(self._build_routes())
+        content.append(self._build_overview())
+        content.append(self._build_events())
+
+        self.style_manager = Adw.StyleManager.get_default()
+        self._theme_handler = self.style_manager.connect("notify::dark", self._sync_theme)
+        self._sync_theme()
+        if _HAS_ADW_DIALOG:
+            self.connect("closed", self._notify_closed)
+        else:
+            self.connect("destroy", self._notify_closed)
+
+    def present(self, parent=None) -> None:
+        if _HAS_ADW_DIALOG:
+            super().present(parent)
+        else:
+            if parent is not None:
+                self.set_transient_for(parent)
+            super().present()
+
+    def _notify_closed(self, *_args) -> None:
+        if self.on_close is not None:
+            self.on_close(self)
+
+    def do_dispose(self) -> None:
+        if self._theme_handler:
+            self.style_manager.disconnect(self._theme_handler)
+            self._theme_handler = 0
+
+    def _sync_theme(self, *_args) -> None:
+        if self.style_manager.get_dark():
+            self.theme_root.add_css_class("dark")
+        else:
+            self.theme_root.remove_css_class("dark")
+
+    def _section(self, title: str) -> Gtk.Box:
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.add_css_class("detail-section")
+        label = Gtk.Label.new(title)
+        label.add_css_class("section-title")
+        label.set_xalign(0)
+        box.append(label)
+        return box
+
+    def _text_label(self, text: str, css_class: str | None = None) -> Gtk.Label:
+        label = Gtk.Label.new(text)
+        label.set_xalign(0)
+        label.set_wrap(True)
+        if css_class:
+            label.add_css_class(css_class)
+        return label
+
+    def _badge(self, text: str, css_class: str = "") -> Gtk.Label:
+        label = self._text_label(text, "detail-badge")
+        if css_class:
+            label.add_css_class(css_class)
+        return label
+
+    def _kv(self, section: Gtk.Box, key: str, value: str) -> None:
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        key_label = self._text_label(key)
+        key_label.set_hexpand(True)
+        value_label = self._text_label(str(value), "numeric")
+        value_label.set_xalign(1)
+        row.append(key_label)
+        row.append(value_label)
+        section.append(row)
+
+    def _build_header(self) -> Gtk.Box:
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        self.avatar = Gtk.Label.new(self.detail.initials)
+        self.avatar.add_css_class("model-avatar")
+        self.avatar.set_size_request(56, 56)
+        self.avatar.set_xalign(0.5)
+        self.avatar.set_yalign(0.5)
+        if hasattr(Gtk.AccessibleRole, "PRESENTATION"):
+            self.avatar.set_accessible_role(Gtk.AccessibleRole.PRESENTATION)
+        header.append(self.avatar)
+
+        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        title_box.set_hexpand(True)
+        self.title_label = self._text_label(self.detail.name, "detail-title")
+        title_box.append(self.title_label)
+        subtitle = self._text_label(self.detail.model_id, "detail-subtitle")
+        subtitle.set_ellipsize(Pango.EllipsizeMode.END)
+        subtitle.set_tooltip_text(self.detail.model_id)
+        title_box.append(subtitle)
+        badges = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        badges.append(self._badge(self.detail.publisher))
+        if self.detail.recommended:
+            badges.append(self._badge("Aanbevolen", "detail-recommended"))
+        badges.append(self._badge(self.detail.status, f"detail-status-{self.detail.status}"))
+        title_box.append(badges)
+        header.append(title_box)
+
+        self.close_button = Gtk.Button.new_with_label("Sluiten")
+        self.close_button.add_css_class("secondary-action")
+        self.close_button.set_halign(Gtk.Align.END)
+        self.close_button.set_valign(Gtk.Align.START)
+        self.close_button.connect("clicked", lambda _button: self.close())
+        header.append(self.close_button)
+        return header
+
+    def _build_routes(self) -> Gtk.Box:
+        section = self._section("Routes en actualiteit")
+        section.append(self._text_label("Aanwezig in deze momentopname", "detail-subtitle"))
+        flow = Gtk.FlowBox()
+        flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        flow.set_homogeneous(False)
+        flow.set_column_spacing(8)
+        flow.set_row_spacing(8)
+        flow.set_max_children_per_line(3)
+        flow.set_min_children_per_line(1)
+        self.route_chips = []
+        for route in self.detail.routes:
+            if route.present is None:
+                presence = "onbekend"
+            else:
+                presence = "aanwezig" if route.present else "niet aanwezig"
+            status = route.status.label if route.status else "Status onbekend"
+            chip = self._text_label(f"{route.label}: {presence}\n{status}", "route-chip")
+            if route.status:
+                chip.add_css_class(f"status-{route.status.kind}")
+                chip.set_tooltip_text(route.status.detail)
+            flow.append(chip)
+            self.route_chips.append(chip)
+        section.append(flow)
+        return section
+
+    def _build_overview(self) -> Gtk.FlowBox:
+        flow = Gtk.FlowBox()
+        flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        flow.set_homogeneous(False)
+        flow.set_column_spacing(24)
+        flow.set_row_spacing(24)
+        flow.set_max_children_per_line(2)
+        flow.set_min_children_per_line(1)
+
+        about = self._section("Over dit model")
+        about.append(self._text_label(self.detail.description))
+        about.append(self._text_label(self.detail.context))
+        for capability in self.detail.capabilities:
+            about.append(self._text_label(capability))
+        flow.append(about)
+
+        prices = self._section("Prijs per Mtok")
+        self.price_rows = []
+        for price in self.detail.prices:
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            name = self._text_label(price.metric.replace("_", " ").capitalize())
+            name.set_hexpand(True)
+            value = self._text_label(price.display, "numeric")
+            value.set_xalign(1)
+            value.set_tooltip_text(f"{price.metric} in {price.currency}")
+            row.append(name)
+            row.append(value)
+            prices.append(row)
+            self.price_rows.append(row)
+        flow.append(prices)
+
+        lifespan = self._section("Levensduur")
+        row = self.detail.lifespan
+        if row is None:
+            lifespan.append(self._text_label("Levensduur niet bekend.", "detail-subtitle"))
+        else:
+            self._kv(lifespan, "Eerste", _format_timestamp(row.first_seen, full=True))
+            self._kv(lifespan, "Laatste", _format_timestamp(row.last_seen, full=True))
+            self._kv(lifespan, "Duur", row.duration_text() or "Niet bekend")
+            self._kv(lifespan, "# nieuw", str(row.appearances))
+            self._kv(lifespan, "# weg", str(row.removals))
+            self._kv(lifespan, "Flapping", "Ja" if row.flapping else "Nee")
+            for route in self.detail.routes:
+                timestamp = row.route_first.get(route.route, "")
+                value = _format_timestamp(timestamp, full=True) if timestamp else "Niet bekend"
+                self._kv(lifespan, f"Eerst op {route.label}", value)
+        flow.append(lifespan)
+        return flow
+
+    def _build_events(self) -> Gtk.Box:
+        section = self._section("Tijdlijn voor dit model")
+        self.events_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        section.append(self.events_box)
+        self.events_button = Gtk.Button.new_with_label("Toon alle")
+        self.events_button.add_css_class("secondary-action")
+        self.events_button.set_halign(Gtk.Align.START)
+        self.events_button.connect("clicked", self._toggle_events)
+        section.append(self.events_button)
+        self._populate_events()
+        return section
+
+    def _populate_events(self) -> None:
+        child = self.events_box.get_first_child()
+        while child is not None:
+            next_child = child.get_next_sibling()
+            self.events_box.remove(child)
+            child = next_child
+        events = self.detail.timeline
+        if not events:
+            self.events_box.append(self._text_label(
+                "Geen events voor dit model in de bewaarde historie.",
+                "detail-subtitle",
+            ))
+            self.events_button.set_visible(False)
+            return
+        visible = events if self._events_expanded else events[:5]
+        for event in visible:
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            icon = self._text_label(_TIMELINE_ICONS.get(event.kind, "●"), "timeline-icon")
+            icon.add_css_class(f"timeline-{event.kind}")
+            row.append(icon)
+            text_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            text_box.set_hexpand(True)
+            text_box.append(self._text_label(event.text, "timeline-text"))
+            meta = event.display_ts + (f" · {event.detail}" if event.detail else "")
+            text_box.append(self._text_label(meta, "detail-subtitle"))
+            row.append(text_box)
+            self.events_box.append(row)
+        self.events_button.set_visible(len(events) > 5)
+        self.events_button.set_label("Toon minder" if self._events_expanded else "Toon alle")
+
+    def _toggle_events(self, *_args) -> None:
+        self._events_expanded = not self._events_expanded
+        self._populate_events()
