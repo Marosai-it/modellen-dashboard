@@ -4,7 +4,7 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
-- [ ] **WO-6.30 Backlog met stabiele ID's** — 🟡 2026-12-20: de gebruiker koos één volledige compacte tabel. `docs/BACKLOG.md` is lokaal omgezet naar 22 rijen (MD-001 t/m MD-022) met ID/Idee/Prioriteit/Status; bestaande inhoud en de korte header blijven behouden, zonder lokale plannen of private projectdetails. MD-003 markeert de bestaande prijsbasis in WO-6.28 en het open archief. Structuurcontrole: 22 vorige items zijn 22 tabelrijen geworden, met sequentiële unieke ID's en vier kolommen per rij; secret-scan en diff-check zijn schoon. Commit/push is goedgekeurd; exacte staged-tree-verificatie en CI-close-out volgen volgens NORMS regel 11.
+- [x] **WO-6.30 Backlog met stabiele ID's** — ✅ 2026-12-20: `docs/BACKLOG.md` heeft één compacte tabel met 22 rijen (MD-001 t/m MD-022) in de kolommen ID/Idee/Prioriteit/Status. Alle 22 vorige items zijn behouden, ID's zijn sequentieel en uniek en elke rij heeft vier kolommen. MD-003 onderscheidt de bestaande prijsbasis in WO-6.28 van het open archief; er zijn geen lokale plannen of private projectdetails gepubliceerd. De exacte staged tree doorstond 200 tests en de secret-scan. Feature-commit `33f8b54` is gepusht en Actions-run 50681499259 is groen.
 
 - [x] **WO-6.28 Model-detailweergave** — ✅ 2026-12-20: pure builders, ModelCell, responsieve dialoog met initialenavatar, app-integratie, prijs-stapgrafiek en model-tijdlijn zijn geïmplementeerd. Reviewfixes omvatten `close-request`, Escape, theme-disconnect bij sluiten, `has_observation`, 320 px minimumbreedte, een toetsenbordbare puntenlijst en `--dump-model`. Exact 180 tests collected en 180 passed, secret-scan schoon, onafhankelijke review **SHIP** en visuele desktopacceptatie door de gebruiker. Geen collector-/schema-wijzigingen, netwerkcalls of raw dictionaries.
 
@@ -81,12 +81,11 @@ Last updated: 2026-12-20
 - [x] **WO-3.1–3.3 Periodiek** — ✅ 2026-12-20: units gekopieerd naar ~/.config/systemd/user en timers draaien (quick 30 s, collect 5 min, prices dagelijks — geverifieerd via systemctl --user list-timers).
 - [x] **WO-4.4 Levensduur/flapping per alias** — ✅ 2026-12-20: `lifespan.py` (compute_lifespans: appearances/removals/flapping=weg+opnieuw, duur, per-route first_seen) + 4e tab 'Levensduur' in de ViewStack. Precies voor kortlevende test-aliases.
 
-## Slotblok (WO-6.30)
+## Slotblok (na WO-6.30)
 
 - Datum: 2026-12-20
-- Waar gebleven: WO-6.29 en zijn close-out zijn gepusht met groene CI. WO-6.30 is lokaal geïmplementeerd maar nog niet gecommit.
+- Waar gebleven: WO-6.30 is afgerond en de feature-commit is gepusht. Er zijn geen open code-blokkades.
 - Implementatie: `docs/BACKLOG.md` heeft één compacte tabel met 22 rijen en stabiele ID's MD-001 t/m MD-022 in de kolommen ID/Idee/Prioriteit/Status. Bestaande inhoud en de korte header zijn behouden; MD-003 onderscheidt de bestaande prijsbasis van het open archief. Er zijn geen lokale plannen of private projectdetails gepubliceerd.
-- Verificatie: alle 22 vorige items zijn behouden, ID's zijn sequentieel en uniek, elke rij heeft vier kolommen en secret-scan en diff-check zijn schoon. De exacte staged-tree-run volgt vóór de commit.
-- Open: de goedgekeurde push en daarna de automatische CI-close-out volgens NORMS regel 11.
-- Volgende na afronding: afzonderlijke work orders voor taal, refresh-interval en standaard prijsmetric; daarna prijs-history met expliciete bewaarde grenzen en archief.
-- Blokkades: geen code-blokkades; push en CI zijn nog open.
+- Verificatie: alle 22 vorige items zijn behouden, ID's zijn sequentieel en uniek en elke rij heeft vier kolommen. De exacte staged tree doorstond 200 tests en de secret-scan; Actions-run 50681499259 is groen.
+- Volgende: afzonderlijke work orders voor taal, refresh-interval en standaard prijsmetric; daarna prijs-history met expliciete bewaarde grenzen en archief. Andere providers blijven buiten scope.
+- Blokkades: geen.
