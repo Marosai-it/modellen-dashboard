@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 
 import gi
@@ -9,7 +10,8 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gtk, Pango  # noqa: E402
 
-from .view import ModelDetail, TimelineEvent, _format_timestamp  # noqa: E402
+from .history import parse_ts  # noqa: E402
+from .view import ModelDetail, PriceSeries, TimelineEvent, _fmt_price, _format_timestamp  # noqa: E402
 
 
 _HAS_ADW_DIALOG = hasattr(Adw, "Dialog")
@@ -24,6 +26,162 @@ _TIMELINE_ICONS = {
     "route_up": "↻",
     "route_down": "!",
 }
+
+
+def _rgba(value: str) -> tuple[float, float, float, float]:
+    value = value.lstrip("#")
+    return tuple(int(value[index:index + 2], 16) / 255 for index in (0, 2, 4)) + (1.0,)
+
+
+def _chart_date(ts: str) -> str:
+    parsed = parse_ts(ts)
+    return parsed.astimezone().strftime("%d-%m-%Y") if parsed else "onbekend"
+
+
+class PriceChart(Gtk.DrawingArea):
+    """Stapgrafiek voor één prijsreeks, met gaps en een tekstueel alternatief."""
+
+    def __init__(self):
+        super().__init__()
+        self.series: PriceSeries | None = None
+        self.add_css_class("price-chart")
+        self.set_focusable(True)
+        self.set_size_request(640, 240)
+        self.set_hexpand(True)
+        self.set_draw_func(self._draw)
+        self._update_accessible()
+
+    def set_series(self, series: PriceSeries | None) -> None:
+        self.series = series
+        self._update_accessible()
+        self.queue_draw()
+
+    def _update_accessible(self) -> None:
+        text = self._summary()
+        self.update_property([Gtk.AccessibleProperty.LABEL], [text])
+        self.set_tooltip_text(text)
+
+    def _summary(self) -> str:
+        series = self.series
+        if series is None or not series.points:
+            return "Geen prijsdata voor deze metric en valuta."
+        status = {
+            "ok": "Volledige reeks.",
+            "partial": "Deels beschikbare historie.",
+            "no_changes": "Geen prijswijzigingen in de bewaarde historie.",
+            "no_data": "Geen prijsdata.",
+        }.get(series.status, series.status)
+        current = (
+            _fmt_price(series.current_value, series.currency)
+            if series.current_value is not None else "Niet bekend"
+        )
+        delta = (
+            f"{series.absolute_delta:+g} {series.currency}/Mtok"
+            if series.absolute_delta is not None else "niet bekend"
+        )
+        percent = f"{series.percent_delta:+.1f}%" if series.percent_delta is not None else "niet beschikbaar"
+        gaps = " Gaps in de reeks." if series.has_gaps else ""
+        return f"{series.metric} in {series.currency}: {current}; delta {delta} ({percent}). {status}{gaps}"
+
+    def _text(self, cr, text: str, x: float, y: float, color, size: float = 10) -> None:
+        cr.select_font_face("Sans", 0, 0)
+        cr.set_font_size(size)
+        cr.set_source_rgba(*color)
+        cr.move_to(x, y)
+        cr.show_text(text)
+
+    def _draw(self, _area, cr, width: int, height: int) -> None:
+        dark = Adw.StyleManager.get_default().get_dark()
+        ink = _rgba("#F5F2EF" if dark else "#24211F")
+        primary = _rgba("#F2A65A" if dark else "#9C3D12")
+        grid = (*ink[:3], 0.14)
+        cr.set_source_rgba(*_rgba("#282523" if dark else "#FFFFFF"))
+        cr.rectangle(0, 0, width, height)
+        cr.fill()
+        series = self.series
+        if series is None or not series.points:
+            return
+
+        left, right, top, bottom = 64, 16, 16, 36
+        plot_width = max(1, width - left - right)
+        plot_height = max(1, height - top - bottom)
+        points = series.points
+        times = []
+        for index, point in enumerate(points):
+            parsed = parse_ts(point.ts)
+            times.append(parsed.timestamp() if parsed else float(index))
+        min_time, max_time = min(times), max(times)
+        time_span = max_time - min_time
+        values = [point.value for point in points]
+        low, high = min(values), max(values)
+        padding = (high - low) * 0.15 or max(high * 0.1, 1.0)
+        y_min = max(0.0, low - padding)
+        y_max = high + padding
+        if y_max == y_min:
+            y_max = y_min + 1
+
+        def x_at(index: int) -> float:
+            if time_span == 0:
+                return left + plot_width / 2
+            return left + (times[index] - min_time) / time_span * plot_width
+
+        def y_at(value: float) -> float:
+            return top + (y_max - value) / (y_max - y_min) * plot_height
+
+        cr.set_line_width(1)
+        for fraction in (0, 0.25, 0.5, 0.75, 1):
+            y = top + fraction * plot_height
+            cr.set_source_rgba(*grid)
+            cr.rectangle(left, y, plot_width, 0.7)
+            cr.fill()
+            value = y_max - fraction * (y_max - y_min)
+            self._text(cr, f"{value:g}", 4, y + 4, ink)
+        cr.rectangle(left, top, 1, plot_height)
+        cr.fill()
+        cr.rectangle(left, top + plot_height, plot_width, 1)
+        cr.fill()
+
+        for index in sorted({0, len(points) // 2, len(points) - 1}):
+            self._text(cr, _chart_date(points[index].ts), max(0, x_at(index) - 24), height - 8, ink)
+
+        cr.set_source_rgba(*primary)
+        cr.set_line_width(2.5)
+        previous_y = None
+        for index, point in enumerate(points):
+            x, y = x_at(index), y_at(point.value)
+            if index == 0 or point.gap_before:
+                if index > 0:
+                    cr.stroke()
+                cr.move_to(x, y)
+            else:
+                cr.line_to(x, previous_y)
+                cr.line_to(x, y)
+            previous_y = y
+        cr.stroke()
+
+        for index, point in enumerate(points):
+            x, y = x_at(index), y_at(point.value)
+            radius = 5 if point.kind == "current" else 3.5
+            if point.gap_before:
+                cr.set_source_rgba(*ink)
+                cr.set_line_width(1.5)
+                cr.arc(x, y, radius + 1, 0, 2 * math.pi)
+                cr.stroke()
+            else:
+                cr.set_source_rgba(*primary)
+                cr.arc(x, y, radius, 0, 2 * math.pi)
+                cr.fill()
+
+        if series.gap_after:
+            x = left + plot_width
+            cr.set_source_rgba(*ink)
+            cr.set_line_width(1)
+            cr.set_dash([4.0, 4.0])
+            cr.move_to(x, top)
+            cr.line_to(x, top + plot_height)
+            cr.stroke()
+            cr.set_dash([])
+            self._text(cr, "?", min(x + 4, width - 12), top + 12, ink, 12)
 
 
 class ModelDetailDialog(_DIALOG_BASE):

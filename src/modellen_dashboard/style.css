@@ -201,3 +201,10 @@
   min-width: 24px;
   font-weight: 700;
 }
+.dashboard .price-chart:focus-visible {
+  outline: 2px solid #9C3D12;
+  outline-offset: 2px;
+}
+.dashboard.dark .price-chart:focus-visible {
+  outline-color: #F2A65A;
+}
