@@ -27,7 +27,7 @@ bin/modellen-dashboard            # GTK4 UI
 ./install.sh
 ```
 
-Generates the `.desktop` and systemd user units with the actual checkout path, sets the GNOME trust flag and runs `update-desktop-database`. Then pin the app once in your dock.
+Generates the `.desktop` and systemd user units with the canonicalized checkout path and safely quoted executable paths, sets the GNOME trust flag and runs `update-desktop-database`. Relative paths, spaces and shell metacharacters are supported. Then pin the app once in your dock.
 
 ## Periodic updates (systemd user timers)
 

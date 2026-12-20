@@ -3,4 +3,4 @@ Description=Modellen-dashboard prijs-refresh (docs.mistral.ai/pricing)
 
 [Service]
 Type=oneshot
-ExecStart=@REPO@/bin/modellen-dashboard-collect --routes catalog --refresh-prices
+ExecStart="@REPO@/bin/modellen-dashboard-collect" --routes catalog --refresh-prices

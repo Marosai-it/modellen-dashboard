@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.11 Installatie-hardening** — ✅ 2026-12-20: repo-pad wordt gecanonicaliseerd; Python-template-rendering vervangt sed en gaat veilig om met `&`/`|`; desktop/systemd executable-paden zijn gequote en ge-escaped; tests dekken absolute, relatieve en space/metateken-paden met `shlex`; 88 tests plus native `desktop-file-validate` en alle drie `systemd-analyze verify`-checks groen.
+
 - [x] **WO-6.10 UI- en securityfollow-up** — ✅ 2026-12-20: `CollectorMonitor` meldt terminale status vóór een nieuwe start; `StatusBoard` behoudt snapshot/collector/update-meldingen over reloads; git-output wordt niet meer rauw getoond; quoted JSON/YAML-keys worden gescand; route-errors zijn defensief; README-timercommando gededupliceerd; 87 tests groen.
 
 - [x] **WO-6.9 Parser- en eventcorrectheid** — ✅ 2026-12-20: currency-gaps kunnen geen prijzen uit buurrijen lenen; missing currency normaliseert naar USD en None→waarde geeft geen event; misvormde price-details/catalogus/prijzen zijn veilig; volledige history wordt chronologisch gesorteerd vóór de 50-event inbox-slice; 83 tests groen.

@@ -5,18 +5,37 @@
 #
 # Gebruik: ./install.sh [pad-naar-repo]   (default: de map van dit script)
 set -euo pipefail
-repo="${1:-$(cd "$(dirname "$(readlink -f "$0")")" && pwd)}"
+repo_arg="${1:-$(cd "$(dirname "$(readlink -f "$0")")" && pwd -P)}"
+repo="$(cd "$repo_arg" && pwd -P)"
 
 desktop_dst="$HOME/.local/share/applications/modellen-dashboard.desktop"
-mkdir -p "$HOME/.local/share/applications"
-sed "s|@REPO@|$repo|g" "$repo/modellen-dashboard.desktop.in" > "$desktop_dst"
-chmod +x "$desktop_dst"
-
 units_dst="$HOME/.config/systemd/user"
-mkdir -p "$units_dst"
-for unit in "$repo"/systemd/modellen-dashboard-*.service "$repo"/systemd/modellen-dashboard-*.timer; do
-  sed "s|@REPO@|$repo|g" "$unit" > "$units_dst/$(basename "$unit")"
-done
+mkdir -p "$HOME/.local/share/applications" "$units_dst"
+
+python3 - "$repo" "$desktop_dst" "$units_dst" <<'PY'
+from pathlib import Path
+import sys
+
+repo = Path(sys.argv[1])
+desktop_dst = Path(sys.argv[2])
+units_dst = Path(sys.argv[3])
+# Templates zetten het pad tussen double quotes. Escape de inhoud voor zowel
+# desktop-entry als systemd, inclusief literal percent tekens.
+escaped_repo = str(repo).replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%")
+
+
+def render(source: Path, destination: Path) -> None:
+    text = source.read_text(encoding="utf-8")
+    destination.write_text(text.replace("@REPO@", escaped_repo), encoding="utf-8")
+
+
+render(repo / "modellen-dashboard.desktop.in", desktop_dst)
+for source in sorted((repo / "systemd").glob("modellen-dashboard-*")):
+    if source.suffix in {".service", ".timer"}:
+        render(source, units_dst / source.name)
+PY
+
+chmod +x "$desktop_dst"
 # GNOME blokkeert .desktop-bestanden zonder trust-flag → klik doet niets
 if command -v gio >/dev/null 2>&1; then
   gio set "$desktop_dst" metadata::trusted true
