@@ -9,7 +9,7 @@ Vraag van de mens: modellen-dashboard in een publieke GitHub-repo — handig? Wa
 | Secrets in git-history (`git log -p`, patronen key/token/password/bearer) | ✅ geen echte secrets; alleen env-var-namen in comments/docs |
 | `.env` ooit gecommit | ✅ nee — alleen `.env.example` |
 | State (snapshots/history/read.json) in repo | ✅ nee — state zit in `~/.local/state/`, buiten de repo |
-| Absolute paden | ⚠️ 1×: `modellen-dashboard.desktop` → `Exec=/home/biense/...` |
+| Absolute paden | ⚠️ 1×: `modellen-dashboard.desktop` → `Exec=/home/<user>/...` |
 | Private-API dependency | ⚠️ collector importeert `~/.local/lib/mistral_route.py` (Vibe-interne credential-API, "controleer na elke Vibe-upgrade") |
 | Remote | geen (lokaal alleen) |
 
@@ -37,7 +37,7 @@ Vraag van de mens: modellen-dashboard in een publieke GitHub-repo — handig? Wa
 ## Wat moet veranderen vóór publiceren (checklist)
 
 1. **Secrets-guard in CI**: workflow met gitleaks (of eigen grep-guard) + test dat `.gitignore` `.env` dekt; pre-commit hook optioneel.
-2. **Parameteriseer paden**: `.desktop` genereert `install.sh` vanuit `$HOME` (nu hardcoded `/home/biense`); systemd units gebruiken al `%h` ✅; `install.sh` al `$0`-relatief ✅.
+2. **Parameteriseer paden**: `.desktop` genereert `install.sh` vanuit `$HOME` (nu hardcoded `/home/<user>`); systemd units gebruiken al `%h` ✅; `install.sh` al `$0`-relatief ✅.
 3. **Decouple de OIDC-route**: `sources.py` importeert `mistral_route` optioneel; zonder Vibe: route uitgeschakeld met duidelijke melding (`routes_ok[oidc]=false`), API-key route werkt standalone (stdlib only). Eventueel: `mistral_route.py` als optionelecontrib-bestand documenteren ipv private import.
 4. **Prijs-refresh opt-in**: default uit; documenteren dat scrapen van docs.mistral.ai onder hun ToS kan vallen.
 5. **Docs opruimen**: sessielogs inkorten/persoonlijke details eruit; README in het Engels (evt. NL eronder); EVENTS_REVIEW_BRIEF.md mag mee (is generiek).

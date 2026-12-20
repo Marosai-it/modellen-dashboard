@@ -12,3 +12,6 @@ venv/
 # Runtime data (logs, data, caches) — blijft lokaal
 # logs/
 # data/
+
+# Publiek repo: persoonlijke sessielogs blijven lokaal
+docs/sessions/

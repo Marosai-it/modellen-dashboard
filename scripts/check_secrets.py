@@ -17,6 +17,10 @@ PATTERNS = [
     re.compile(r"Bearer\s+[A-Za-z0-9._-]{20,}"),
     re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    # dit project is PUBLIEK: absolute home-paden van een user zijn privé
+    re.compile(r"/home/[a-z0-9_-]{3,}/"),
+    # interne IPs
+    re.compile(r"\b(192\.168\.|10\.0\.|172\.(1[6-9]|2\d|3[01])\.)\d{1,3}\.\d{1,3}\b"),
 ]
 
 SKIP_NAMES = {".env", ".env.local"}
