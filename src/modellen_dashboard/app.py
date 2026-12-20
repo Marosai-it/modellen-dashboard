@@ -21,6 +21,7 @@ from pathlib import Path
 from .history import ensure_private_dir, load_history, load_latest, load_previous
 from .lifespan import compute_lifespans
 from .readstate import filter_unread, load_read, mark_read
+from .settings import load_theme, save_theme
 from .sources import ROUTES
 from .updater import update_repo
 from .view import (
@@ -195,6 +196,7 @@ def main(argv: list[str] | None = None) -> int:
         LifespanTable,
         ModelTable,
         OperationBanner,
+        SettingsMenu,
         SnapshotSummary,
         build_events_expander,
     )
@@ -204,6 +206,7 @@ def main(argv: list[str] | None = None) -> int:
         def __init__(self, state_dir: Path):
             super().__init__(application_id="ai.mistral.modellen-dashboard")
             self.state_dir = state_dir
+            self.theme = load_theme(state_dir / "settings.json")
             self.collector = CollectorMonitor(state_dir)
             self.status = StatusBoard()
             self.snapshot = None
@@ -216,6 +219,8 @@ def main(argv: list[str] | None = None) -> int:
             if self.window is not None:
                 self.window.present()
                 return
+            self.style_manager = Adw.StyleManager.get_default()
+            self._apply_theme(self.theme)
             win = Adw.ApplicationWindow(application=self, title="Modellen-dashboard")
             win.set_default_size(1200, 800)
             self.window = win
@@ -237,6 +242,8 @@ def main(argv: list[str] | None = None) -> int:
             update_btn.add_css_class("secondary-action")
             update_btn.connect("clicked", lambda *_: self.update())
             actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            self.settings_menu = SettingsMenu(self.theme, on_theme_change=self._on_theme_changed)
+            header.pack_start(self.settings_menu)
             actions.append(update_btn)
             actions.append(refresh_btn)
             header.pack_end(actions)
@@ -283,13 +290,31 @@ def main(argv: list[str] | None = None) -> int:
             Gtk.StyleContext.add_provider_for_display(
                 Gdk.Display.get_default(), self.css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
             )
-            self.style_manager = Adw.StyleManager.get_default()
-            self.style_manager.connect("notify::dark", self._sync_theme)
+            self._theme_handler = self.style_manager.connect("notify::dark", self._sync_theme)
             self._sync_theme()
             self.reload()
             GLib.timeout_add_seconds(1, self._poll_collector)
             GLib.timeout_add_seconds(REFRESH_SECONDS, self._auto_refresh)
             win.present()
+
+        def _apply_theme(self, theme: str) -> None:
+            schemes = {
+                "system": Adw.ColorScheme.DEFAULT,
+                "light": Adw.ColorScheme.FORCE_LIGHT,
+                "dark": Adw.ColorScheme.FORCE_DARK,
+            }
+            self.style_manager.set_color_scheme(schemes.get(theme, Adw.ColorScheme.DEFAULT))
+
+        def _on_theme_changed(self, theme: str) -> bool:
+            self.theme = theme
+            self._apply_theme(theme)
+            try:
+                save_theme(self.state_dir / "settings.json", theme)
+            except (OSError, ValueError):
+                self.settings_menu.set_save_failed(True)
+                return False
+            self.settings_menu.set_save_failed(False)
+            return True
 
         def _sync_theme(self, *_args):
             if self.style_manager.get_dark():

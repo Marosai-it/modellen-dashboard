@@ -33,11 +33,11 @@ Open ideeën, nog niet gepland. Prioriteit P0 (risico/nu) → P4 (nice-to-have).
 
 ## Bestaand gedrag — geen actie nodig, tenzij een override gewenst is
 
-- **Dark/light (P4)**: de app volgt het systeem al via libadwaita. Een handmatige override is de eerste veilige instelling in WO-6.29.
 - **Basis filter/search (P3)**: zoeken op modelnaam/label, capability-filters en route-tabs zijn geïmplementeerd in WO-2.5 en WO-2.8. Uitgebreidere event-filters staan bij de timeline hierboven.
 
 ## Afgerond — niet meer open
 
+- **Dark/light-override (P4)**: **Instellingen → Thema** biedt Systeem/Licht/Donker met bewaring in de private state-dir. Links in de header, zonder geneste popup en visueel geaccepteerd in WO-6.29.
 - **Model-detailweergave (P2)**: Details-knop opent een visueel beoordeelde dialoog met initialenavatar, gewhiteliste metadata, routes, capabilities, prijzen, lifespan, een prijs-stapgrafiek en een model-tijdlijn. Exact 180 tests collected en 180 passed, onafhankelijke review **SHIP** en visuele desktopacceptatie. Geen raw dictionaries of credential-fragmenten.
 - **Publiceren op GitHub (P2)**: publicatievoorbereiding, publieke repo en pushes zijn afgerond in WO-5.1 en vervolgsessies.
 - **Gelezen/ongelezen (P2)**: stabiele event-ID's, read-state, per-event toggles, select-all, 'als gelesen markeren', ongelezen-teller en dimmen zijn afgerond in WO-4.3 en vervolgfixes.

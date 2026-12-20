@@ -103,7 +103,8 @@
   min-height: 48px;
 }
 .dashboard entry,
-.dashboard checkbutton {
+.dashboard checkbutton,
+.dashboard dropdown {
   min-height: 40px;
 }
 .summary-headline,

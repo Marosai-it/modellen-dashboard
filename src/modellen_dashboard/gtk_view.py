@@ -5,6 +5,7 @@ Componenten:
 - RowObject: GObject wrapper rond view.Row (voor ListStore/sorters)
 - SnapshotSummary/RouteStatusButton: statusband met toegankelijke detail-popovers
 - OperationBanner/EmptyState: afzonderlijke operatie- en leegstaatmeldingen
+- SettingsMenu: thema-override via een toegankelijke popover
 - ModelTable: zoekveld + capability-checkboxes + sorteerbare ColumnView
 - build_events_expander: Adw.ExpanderRow met gekleurde event-labels
 """
@@ -21,6 +22,7 @@ from gi.repository import Adw, Gio, GObject, Gtk, Pango  # noqa: E402
 
 from .history import parse_ts  # noqa: E402
 from .model import HistoryEvent  # noqa: E402
+from .settings import DEFAULT_THEME, THEMES  # noqa: E402
 from .view import CAP_KEYS, Row, RouteStatus, fmt_event, row_matches  # noqa: E402
 from .view import SnapshotSummary as SnapshotSummaryModel  # noqa: E402
 
@@ -62,6 +64,101 @@ EVENT_CSS = {
     "route_down": "warning",      # oranje
     "price_changed": "warning",
 }
+
+THEME_LABELS = {"system": "Systeem", "light": "Licht", "dark": "Donker"}
+THEME_OPTIONS = tuple((value, THEME_LABELS[value]) for value in THEMES)
+
+
+class SettingsMenu(Gtk.MenuButton):
+    """Klein settingsmenu zonder geneste popup; toepassen en bewaren gebeurt door de caller."""
+
+    def __init__(self, theme: str, on_theme_change: Callable[[str], bool]):
+        super().__init__()
+        self.on_theme_change = on_theme_change
+        self.theme = theme if theme in THEMES else DEFAULT_THEME
+        self.add_css_class("secondary-action")
+        self.set_tooltip_text("Instellingen")
+        self.update_property([Gtk.AccessibleProperty.LABEL], ["Instellingen"])
+        button_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        button_box.append(Gtk.Image.new_from_icon_name("open-menu-symbolic"))
+        button_box.append(Gtk.Label.new("Instellingen"))
+        self.set_child(button_box)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        content.set_margin_top(20)
+        content.set_margin_bottom(20)
+        content.set_margin_start(20)
+        content.set_margin_end(20)
+        title = Gtk.Label.new("Instellingen")
+        title.add_css_class("section-title")
+        title.set_xalign(0)
+        content.append(title)
+        label = Gtk.Label.new("Thema")
+        label.set_xalign(0)
+        content.append(label)
+
+        choices = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        self.theme_buttons = {}
+        group = None
+        for value, text in THEME_OPTIONS:
+            button = Gtk.CheckButton(label=text)
+            if group is None:
+                group = button
+            else:
+                button.set_group(group)
+            button.set_active(value == self.theme)
+            if value == DEFAULT_THEME:
+                button.set_tooltip_text("Systeem volgt de thema-instelling van je desktop.")
+            self.theme_buttons[value] = button
+            choices.append(button)
+        for value, button in self.theme_buttons.items():
+            button.connect("toggled", self._on_theme_toggled, value)
+        content.append(choices)
+
+        self.error_label = Gtk.Label.new("Opslaan mislukt; deze keuze geldt alleen voor deze sessie.")
+        self.error_label.add_css_class("error")
+        self.error_label.set_xalign(0)
+        self.error_label.set_wrap(True)
+        self.error_label.set_max_width_chars(38)
+        self.error_label.set_visible(False)
+        content.append(self.error_label)
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        actions.set_halign(Gtk.Align.END)
+        self.retry_button = Gtk.Button.new_with_label("Opnieuw opslaan")
+        self.retry_button.add_css_class("secondary-action")
+        self.retry_button.connect("clicked", self._on_retry_save)
+        self.retry_button.set_visible(False)
+        actions.append(self.retry_button)
+        self.close_button = Gtk.Button.new_with_label("Sluiten")
+        self.close_button.add_css_class("secondary-action")
+        self.close_button.connect("clicked", self._on_close)
+        actions.append(self.close_button)
+        content.append(actions)
+
+        self.settings_popover = Gtk.Popover()
+        self.settings_popover.set_autohide(True)
+        self.settings_popover.update_property([Gtk.AccessibleProperty.LABEL], ["Instellingen"])
+        self.settings_popover.set_child(content)
+        self.set_popover(self.settings_popover)
+
+    def _on_theme_toggled(self, button: Gtk.CheckButton, theme: str) -> None:
+        if button.get_active():
+            self._select_theme(theme)
+
+    def _on_retry_save(self, *_args) -> None:
+        self._select_theme(self.theme)
+
+    def _on_close(self, *_args) -> None:
+        self.settings_popover.popdown()
+
+    def _select_theme(self, theme: str) -> None:
+        self.theme = theme
+        if self.on_theme_change(theme):
+            self.settings_popover.popdown()
+
+    def set_save_failed(self, failed: bool) -> None:
+        self.error_label.set_visible(failed)
+        self.retry_button.set_visible(failed)
 
 
 class RouteStatusButton(Gtk.Button):
