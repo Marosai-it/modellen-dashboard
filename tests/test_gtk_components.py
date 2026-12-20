@@ -23,7 +23,8 @@ Adw.init()
 
 from modellen_dashboard import app as app_module  # noqa: E402
 from modellen_dashboard.gtk_view import ModelTable, OperationBanner, RouteStatusButton, SnapshotSummary  # noqa: E402
-from modellen_dashboard.gtk_view import build_events_expander  # noqa: E402
+from modellen_dashboard.gtk_view import LifespanTable, build_events_expander  # noqa: E402
+from modellen_dashboard.lifespan import LifespanRow  # noqa: E402
 from modellen_dashboard.model import HistoryEvent, ModelInfo, Snapshot  # noqa: E402
 from modellen_dashboard.sources import ROUTES  # noqa: E402
 from modellen_dashboard.view import Row, RouteStatus, SnapshotSummary as SummaryModel  # noqa: E402
@@ -405,3 +406,85 @@ def test_app_integrates_no_data_healthy_routes_actions_events_and_theme(tmp_path
             Gtk.StyleContext.remove_provider_for_display(Gdk.Display.get_default(), dashboard.css_provider)
         style_manager.set_color_scheme(original_scheme)
         _drain_events()
+
+
+def _row_models(table) -> list[str]:
+    return [table.sort_model.get_item(i).row.model for i in range(table.sort_model.get_n_items())]
+
+
+def test_lifespan_header_sorting_reorders_every_column():
+    table = LifespanTable()
+    table.set_rows([
+        LifespanRow(model="beta", status="actief", first_seen="2026-01-02", last_seen="2026-01-03",
+                    appearances=2, removals=1, flapping=True, duration_s=20,
+                    route_first={"api": "2026-01-02", "oidc": ""}),
+        LifespanRow(model="alpha", status="verdwenen", first_seen="2026-01-01", last_seen="2026-01-05",
+                    appearances=3, removals=2, flapping=True, duration_s=100,
+                    route_first={"api": "", "oidc": "2026-01-01"}),
+        LifespanRow(model="gamma", status="onbekend", first_seen="2026-01-03", last_seen="2026-01-04",
+                    appearances=1, removals=0, flapping=False, duration_s=60,
+                    route_first={"api": "2026-01-03", "oidc": "2026-01-02"}),
+    ])
+    assert _row_models(table) == ["alpha", "beta", "gamma"]
+    expectations = [
+        (["alpha", "beta", "gamma"], ["gamma", "beta", "alpha"]),
+        (["beta", "gamma", "alpha"], ["alpha", "gamma", "beta"]),
+        (["alpha", "beta", "gamma"], ["gamma", "beta", "alpha"]),
+        (["beta", "gamma", "alpha"], ["alpha", "gamma", "beta"]),
+        (["beta", "gamma", "alpha"], ["alpha", "gamma", "beta"]),
+        (["gamma", "beta", "alpha"], ["alpha", "beta", "gamma"]),
+        (["gamma", "beta", "alpha"], ["alpha", "beta", "gamma"]),
+        (None, None),
+        (["alpha", "beta", "gamma"], ["gamma", "beta", "alpha"]),
+        (["beta", "alpha", "gamma"], ["gamma", "alpha", "beta"]),
+    ]
+    columns = table.column_view.get_columns()
+    for index, (ascending, descending) in enumerate(expectations):
+        column = columns.get_item(index)
+        table.column_view.sort_by_column(column, Gtk.SortType.ASCENDING)
+        if index == 7:
+            assert _row_models(table)[0] == "gamma"
+            assert set(_row_models(table)[1:]) == {"alpha", "beta"}
+        else:
+            assert _row_models(table) == ascending, column.get_title()
+        table.column_view.sort_by_column(column, Gtk.SortType.DESCENDING)
+        if index == 7:
+            assert _row_models(table)[-1] == "gamma"
+            assert set(_row_models(table)[:-1]) == {"alpha", "beta"}
+        else:
+            assert _row_models(table) == descending, column.get_title()
+
+
+def test_lifespan_timestamp_sorting_uses_instants():
+    earlier = "2026-12-20T14:05:03+01:00"  # 13:05 UTC
+    later = "2026-12-20T13:30:00+00:00"  # 13:30 UTC; de ruwe tekst sorteert anders
+    table = LifespanTable()
+    table.set_rows([
+        LifespanRow(model="later-utc", status="actief", first_seen=later, last_seen=later,
+                    route_first={"api": later, "oidc": later}),
+        LifespanRow(model="earlier-local", status="actief", first_seen=earlier, last_seen=earlier,
+                    route_first={"api": earlier, "oidc": earlier}),
+    ])
+    columns = table.column_view.get_columns()
+    for index in (2, 3, 8, 9):
+        column = columns.get_item(index)
+        table.column_view.sort_by_column(column, Gtk.SortType.ASCENDING)
+        assert _row_models(table) == ["earlier-local", "later-utc"], column.get_title()
+        table.column_view.sort_by_column(column, Gtk.SortType.DESCENDING)
+        assert _row_models(table) == ["later-utc", "earlier-local"], column.get_title()
+
+
+def test_model_table_header_sorting_still_works():
+    table = ModelTable()
+    table.set_rows([
+        Row(model="b", label="B", routes="api", is_new=False, price_in_value=1),
+        Row(model="a", label="A", routes="api", is_new=False, price_in_value=2),
+    ])
+    assert _row_models(table) == ["a", "b"]
+    columns = table.column_view.get_columns()
+    table.column_view.sort_by_column(columns.get_item(6), Gtk.SortType.ASCENDING)
+    assert _row_models(table) == ["b", "a"]
+    table.column_view.sort_by_column(columns.get_item(0), Gtk.SortType.DESCENDING)
+    assert _row_models(table) == ["b", "a"]
+    table.column_view.sort_by_column(columns.get_item(0), Gtk.SortType.ASCENDING)
+    assert _row_models(table) == ["a", "b"]

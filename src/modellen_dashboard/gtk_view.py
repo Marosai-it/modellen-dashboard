@@ -19,6 +19,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gio, GObject, Gtk, Pango  # noqa: E402
 
+from .history import parse_ts  # noqa: E402
 from .model import HistoryEvent  # noqa: E402
 from .view import CAP_KEYS, Row, RouteStatus, fmt_event, row_matches  # noqa: E402
 from .view import SnapshotSummary as SnapshotSummaryModel  # noqa: E402
@@ -258,10 +259,21 @@ def _cmp(a, b) -> int:
     return -1 if a < b else 1
 
 
-def _sorter(attr: str, numeric: bool = False) -> Gtk.CustomSorter:
+def _timestamp_key(value) -> tuple:
+    parsed = parse_ts(str(value or ""))
+    if parsed is None:
+        return (0, str(value or "").lower())
+    return (1, parsed.timestamp())
+
+
+def _sorter(attr: str, numeric: bool = False, key: Callable | None = None) -> Gtk.CustomSorter:
     def compare(x: RowObject, y: RowObject, _user_data=None) -> int:
         a, b = getattr(x.row, attr), getattr(y.row, attr)
-        if not numeric:
+        if key is not None:
+            if a is None or b is None:
+                return _cmp(a, b)
+            a, b = key(a), key(b)
+        elif not numeric:
             a, b = str(a or "").lower(), str(b or "").lower()
         return _cmp(a, b)
 
@@ -273,6 +285,12 @@ class DataTable(Gtk.Box):
 
     COLUMNS: list[tuple[str, str | None, bool]] = [("Model", "model", False)]
     FIRST_SORT_COLUMN = "Model"
+    SORT_KEYS: dict[str, Callable] = {
+        "first_seen": _timestamp_key,
+        "last_seen": _timestamp_key,
+        "route_api": _timestamp_key,
+        "route_oidc": _timestamp_key,
+    }
 
     def __init__(self, with_filter: bool = False):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=16)
@@ -308,6 +326,7 @@ class DataTable(Gtk.Box):
         selection.set_model(self.sort_model)
         self.column_view = Gtk.ColumnView()
         self.column_view.set_model(selection)
+        first_column: Gtk.ColumnViewColumn | None = None
         for title, attr, numeric in self.COLUMNS:
             factory = Gtk.SignalListItemFactory()
             factory.connect("setup", self._setup_cell)
@@ -315,10 +334,13 @@ class DataTable(Gtk.Box):
             col = Gtk.ColumnViewColumn.new(title, factory)
             col.set_resizable(True)
             if attr is not None:
-                col.set_sorter(_sorter(attr, numeric))
-                if title == self.FIRST_SORT_COLUMN:
-                    self.sort_model.set_sorter(col.get_sorter())
+                col.set_sorter(_sorter(attr, numeric, self.SORT_KEYS.get(attr)))
+            if title == self.FIRST_SORT_COLUMN:
+                first_column = col
             self.column_view.append_column(col)
+        self.sort_model.set_sorter(self.column_view.get_sorter())
+        if first_column is not None:
+            self.column_view.sort_by_column(first_column, Gtk.SortType.ASCENDING)
 
         scroll = Gtk.ScrolledWindow()
         scroll.set_child(self.column_view)
@@ -473,8 +495,8 @@ class LifespanTable(DataTable):
     def set_rows(self, rows) -> None:
         # route_first dict plat slaan naar route_api / route_oidc velden
         for r in rows:
-            r.route_api = r.route_first.get("api", "")[:19]
-            r.route_oidc = r.route_first.get("oidc", "")[:19]
+            r.route_api = r.route_first.get("api", "")
+            r.route_oidc = r.route_first.get("oidc", "")
         objects = [RowObject(r) for r in rows]
         self.store.splice(0, self.store.get_n_items(), objects)
 
