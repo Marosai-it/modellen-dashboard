@@ -102,6 +102,16 @@ class PriceHistory:
 
 
 @dataclass
+class TimelineEvent:
+    event_id: str
+    ts: str
+    display_ts: str
+    kind: str
+    text: str
+    detail: str
+
+
+@dataclass
 class ModelRouteDetail:
     route: str
     label: str
@@ -126,6 +136,7 @@ class ModelDetail:
     summary: SnapshotSummary | None
     events: list[str] = field(default_factory=list)
     price_history: list[PriceHistory] = field(default_factory=list)
+    timeline: list[TimelineEvent] = field(default_factory=list)
 
 
 def _format_timestamp(ts: str, *, full: bool = False) -> str:
@@ -381,6 +392,7 @@ def fmt_event(event: HistoryEvent) -> str:
 
 _PUBLISHER_NAMES = {"mistral": "Mistral", "zai": "Z.ai", "deepseek": "DeepSeek"}
 _PRICE_METRICS = (("input", "Input"), ("output", "Output"), ("cached_input", "Cached input"))
+_TIMELINE_EVENT_TYPES = {"model_new", "model_removed", "price_changed", "route_up", "route_down"}
 
 
 def model_initials(name: str, model_id: str) -> str:
@@ -452,18 +464,35 @@ def _detail_prices(info: ModelInfo) -> list[DetailPrice]:
     return result
 
 
-def _event_texts(info: ModelInfo, events: list[HistoryEvent]) -> list[str]:
+def _ordered_model_events(
+    info: ModelInfo,
+    events: list[HistoryEvent],
+    *,
+    include_routes: bool = False,
+) -> list[HistoryEvent]:
     dated = []
     undated = []
-    for index, event in enumerate(e for e in events if e.model == info.id):
+    for index, event in enumerate(events):
+        route_event = (
+            include_routes
+            and not event.model
+            and event.route in info.routes
+            and event.event in ("route_up", "route_down")
+        )
+        if event.model != info.id and not route_event:
+            continue
         parsed = parse_ts(event.ts)
         if parsed is None:
             undated.append(event)
         else:
             dated.append((parsed, index, event))
     dated.sort(key=lambda item: (item[0], item[1]), reverse=True)
-    ordered = [event for _parsed, _index, event in dated] + undated
-    return [fmt_event(event) for event in ordered[:5]]
+    return [event for _parsed, _index, event in dated] + undated
+
+
+def _event_texts(info: ModelInfo, events: list[HistoryEvent]) -> list[str]:
+    known = [event for event in events if event.event in _TIMELINE_EVENT_TYPES]
+    return [fmt_event(event) for event in _ordered_model_events(info, known)[:5]]
 
 
 def _graph_value(detail: dict[str, Any], metric: str) -> float | None:
@@ -492,6 +521,98 @@ def _price_event_parts(event: HistoryEvent, metric: str) -> tuple[Any, Any, str 
     except (ValueError, TypeError, AttributeError):
         raise ValueError("Onleesbaar prijsevent overgeslagen.") from None
     return old.get(metric), new.get(metric), _graph_currency(old), _graph_currency(new)
+
+
+def _route_name(route: str) -> str:
+    return ROUTE_LABELS.get(route, "Onbekende route")
+
+
+def _price_timeline_event(event: HistoryEvent) -> tuple[str, str, str]:
+    import json as _json
+
+    try:
+        parsed = _json.loads(event.detail)
+        old, new = parsed.get("old"), parsed.get("new")
+        if not isinstance(old, dict) or not isinstance(new, dict):
+            raise ValueError
+    except (ValueError, TypeError, AttributeError):
+        return "price_change", "Prijs gewijzigd", "Details niet beschikbaar"
+    old_currency, new_currency = _graph_currency(old), _graph_currency(new)
+    if old_currency is None or new_currency is None:
+        return "price_change", "Prijs gewijzigd", "Details niet beschikbaar"
+    if old_currency != new_currency:
+        return "currency", "Valuta gewijzigd", f"{old_currency} → {new_currency}"
+
+    parts = []
+    directions = set()
+    observation_only = False
+    removed_only = False
+    for metric, label in _PRICE_METRICS:
+        raw_old, raw_new = old.get(metric), new.get(metric)
+        old_value, new_value = _graph_value(old, metric), _graph_value(new, metric)
+        if (raw_old is not None and old_value is None) or (raw_new is not None and new_value is None):
+            return "price_change", "Prijs gewijzigd", "Details niet beschikbaar"
+        if old_value is None and new_value is None:
+            continue
+        if old_value is None:
+            observation_only = True
+            parts.append(f"{label}: {_fmt_price(new_value, new_currency)}")
+            continue
+        if new_value is None:
+            removed_only = True
+            parts.append(f"{label}: niet meer bekend")
+            continue
+        if old_value == new_value:
+            continue
+        parts.append(f"{label}: {_fmt_price(old_value, new_currency)} → {_fmt_price(new_value, new_currency)}")
+        if new_value < old_value:
+            directions.add("down")
+        elif new_value > old_value:
+            directions.add("up")
+
+    detail = "; ".join(parts)
+    if not parts:
+        return "price_change", "Prijs gewijzigd", "Details niet beschikbaar"
+    if len(directions) == 1 and not observation_only and not removed_only:
+        direction = next(iter(directions))
+        if direction == "down":
+            return "price_down", "Prijs gedaald", detail
+        if direction == "up":
+            return "price_up", "Prijs gestegen", detail
+    if observation_only and not removed_only and not directions:
+        return "price_change", "Nieuwe prijs waargenomen", detail
+    if removed_only and not observation_only and not directions:
+        return "price_change", "Prijs niet meer bekend", detail
+    return "price_change", "Prijs gewijzigd", detail
+
+
+def build_model_timeline(info: ModelInfo, events: list[HistoryEvent]) -> list[TimelineEvent]:
+    """Bouw een veilige, chronologische tijdlijn voor één model en zijn routes."""
+    relevant = [event for event in events if event.event in _TIMELINE_EVENT_TYPES]
+    result = []
+    for event in _ordered_model_events(info, relevant, include_routes=True):
+        if event.event == "price_changed":
+            kind, text, detail = _price_timeline_event(event)
+        else:
+            kind = event.event
+            if event.event == "model_new":
+                text = "Model toegevoegd"
+            elif event.event == "model_removed":
+                text = "Model verwijderd"
+            elif event.event == "route_up":
+                text = "Route hersteld" if event.detail == "route_recovery" else "Route beschikbaar"
+            else:
+                text = "Route niet beschikbaar"
+            detail = f"Route: {_route_name(event.route)}"
+        result.append(TimelineEvent(
+            event_id=event.id,
+            ts=event.ts,
+            display_ts=_format_timestamp(event.ts, full=True),
+            kind=kind,
+            text=text,
+            detail=detail,
+        ))
+    return result
 
 
 def _new_price_series(metric: str, currency: str) -> PriceSeries:
@@ -721,6 +842,7 @@ def build_model_detail(
             build_price_history(display_info, events, snapshot, metric)
             for metric, _label in _PRICE_METRICS
         ],
+        timeline=build_model_timeline(display_info, events),
     )
 
 

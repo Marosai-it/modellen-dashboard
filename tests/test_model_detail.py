@@ -129,7 +129,7 @@ def test_model_detail_missing_metadata_uses_honest_fallbacks():
     assert api.present is True
 
 
-def test_model_detail_includes_price_history_for_each_metric():
+def test_model_detail_includes_price_history_and_timeline():
     info = _full_info()
     event = HistoryEvent(
         ts=LATER,
@@ -145,6 +145,26 @@ def test_model_detail_includes_price_history_for_each_metric():
     input_history = detail.price_history[0]
     assert input_history.series[0].current_value == 0.7
     assert input_history.series[0].baseline_value == 1.0
+    assert [event.kind for event in detail.timeline] == ["price_down"]
+    assert detail.timeline[0].text == "Prijs gedaald"
+
+
+def test_model_detail_excludes_unknown_event_types():
+    info = _full_info()
+    event = HistoryEvent(
+        ts=LATER,
+        route="api",
+        event="raw_secret_event",
+        model=info.id,
+        detail="credential-fragment",
+    )
+
+    detail = build_model_detail(info, None, [event], _snapshot(info))
+
+    assert detail.events == []
+    assert detail.timeline == []
+    assert "credential-fragment" not in repr(detail)
+    assert "raw_secret_event" not in repr(detail)
 
 
 def test_model_initials_are_deterministic_and_readable():
