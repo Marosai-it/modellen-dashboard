@@ -13,7 +13,7 @@ Last updated: 2026-12-20
 | docs/CODE_STANDARDS.md | C1–C8 code-regels |
 | docs/NEXT_SESSION.md | actieve work orders + slotblok |
 | docs/REVIEW.md | review-rapportformat (sjabloon) |
-| docs/sessions/ | sessielogs per dag |
+| docs/sessions/ | sessielogs per dag — lokaal-only (gitignored, publiek repo) |
 | README.md | korte intro + run |
 | src/modellen_dashboard/ | code (collector/sources/prices/history/model/app) |
 | tests/ | pytest spec |

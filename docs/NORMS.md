@@ -23,5 +23,5 @@ Last updated: 2026-12-20
 
 - acceptatiecriteria uit docs/NEXT_SESSION.md aantoonbaar gehaald (test groen + commando draait);
 - `python3 -m pytest -q` groen;
-- docs/NEXT_SESSION.md afgevinkt + sessielog in docs/sessions/;
+- docs/NEXT_SESSION.md afgevinkt + sessielog in docs/sessions/ (lokaal-only, gitignored — regel 9: repo is publiek; NEXT_SESSION.md is wél in git als gedeelde working memory);
 - geen secrets in de diff.

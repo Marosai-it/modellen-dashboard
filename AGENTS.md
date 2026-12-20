@@ -39,7 +39,7 @@ Waarom: `mistral-large-latest` vs `mistral-large-4-0` was verwarrend — de cata
 2. actieve work order (docs/NEXT_SESSION.md)
 3. AGENTS.md + docs/NORMS.md
 4. docs/ROADMAP.md / docs/ARCHITECTURE.md / docs/BACKLOG.md
-5. docs/sessions/ (geschiedenis)
+5. docs/sessions/ (geschiedenis — lokaal-only, gitignored want de repo is publiek)
 
 ## Werkafspraken
 
