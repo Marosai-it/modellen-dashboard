@@ -52,6 +52,13 @@ def test_oidc_zonder_vibe_degradeert(monkeypatch):
     assert ids == [] and "niet beschikbaar" in error
 
 
+def test_catalog_malformed_shape_returns_route_error(tmp_path):
+    cache = tmp_path / "catalog.json"
+    cache.write_text('{"credential":{"payload":[]}}', encoding="utf-8")
+    entries, error = sources.catalog_entries(cache)
+    assert entries == {} and "cacheformaat" in error
+
+
 def test_api_models_http_error(monkeypatch):
     monkeypatch.setenv("MISTRAL_API_KEY", "test-key-123")
     monkeypatch.setattr(sources, "_mistral_route", lambda: None)

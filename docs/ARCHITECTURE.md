@@ -50,9 +50,11 @@ UI (system python3, GTK4)
 
 `~/.local/state/modellen-dashboard/`
 
-- `latest.json` — meest recente snapshot (schema versie 1)
-- `snapshots/YYYYMMDD-HHMMSS.json` — history (geroteerd, max bv. 500 bestanden)
+- `latest.json` — meest recente snapshot (schema versie 2; v1 migreert bij laden)
+- `snapshots/<ts>.json` — history (geroteerd, max 500 bestanden)
 - `history.json` — eventlog: `{ts, route, event, model, detail}`
+
+State-directories worden geforceerd op mode 0700 en state-bestanden op 0600. `load_previous()` kiest de nieuwste genummerde snapshot met een geparste timestamp ouder dan `latest.json`; ook als latest zelf geen genummerd bestand heeft (change-only). Ongeldige JSON-vormen worden als lege state of route-error behandeld.
 
 ## Contracten (interfaces)
 

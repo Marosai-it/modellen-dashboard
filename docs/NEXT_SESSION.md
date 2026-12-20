@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.3 State-robustheid (review 6, 8, 9, 16-snapshots)** — ✅ 2026-12-20: JSON-vormen gevalideerd voor snapshots/history/read-state/catalogus; `load_previous()` vergelijkt geparste timestamps en werkt met change-only latest; state 0700/0600 geforceerd; snapshots geroteerd op 500; 59 tests groen.
+
 - [x] **WO-6.2 Collector-correctheid (review 3, 5, 10)** — ✅ 2026-12-20: succesvolle routes zijn autoritatief per route; mislukte/niet-gevraagde routes en catalogusmetadata blijven behouden bij outage; totale route-failure geeft exit 1, partielle failure exit 0; 54 tests groen.
 
 - [x] **WO-6.1 Secret-scan hardening (review 1–2)** — ✅ 2026-12-20: getrackte `.env`-bestanden worden gescand; gewone Mistral-keyvariabelen en het volledige private 10/8-blok gedetecteerd; gematchte regels worden niet meer geprint; 50 tests groen.

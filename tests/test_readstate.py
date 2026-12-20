@@ -47,6 +47,17 @@ def test_load_read_missing_file(tmp_path: Path):
     assert load_read(tmp_path / "nope.json", set()) == set()
 
 
+def test_load_read_rejects_wrong_shape_and_sets_private_permissions(tmp_path: Path):
+    path = tmp_path / "state" / "read.json"
+    path.parent.mkdir()
+    path.parent.chmod(0o755)
+    path.write_text("[]", encoding="utf-8")
+    assert load_read(path, set()) == set()
+    save_read(path, {"abc"})
+    assert path.parent.stat().st_mode & 0o777 == 0o700
+    assert path.stat().st_mode & 0o777 == 0o600
+
+
 def test_inbox_only_unread_newest_first():
     from modellen_dashboard.readstate import inbox
     events = _events()  # 3 events, volgorde oud→nieuw in file

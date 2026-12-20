@@ -46,14 +46,27 @@ class ModelInfo:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "ModelInfo":
+        if not isinstance(data, dict) or "id" not in data:
+            raise ValueError("ongeldige model-entry")
+        routes = data.get("routes", [])
+        route_first_seen = data.get("route_first_seen", {})
+        catalog, price = data.get("catalog"), data.get("price")
+        if not isinstance(routes, list) or not all(isinstance(route, str) for route in routes):
+            raise ValueError("ongeldige model-routes")
+        if not isinstance(route_first_seen, dict):
+            raise ValueError("ongeldige route_first_seen")
+        if catalog is not None and not isinstance(catalog, dict):
+            raise ValueError("ongeldige catalogus-entry")
+        if price is not None and not isinstance(price, dict):
+            raise ValueError("ongeldige prijs-entry")
         return cls(
             id=str(data["id"]),
-            routes=list(data.get("routes", [])),
+            routes=list(routes),
             first_seen=str(data.get("first_seen", "")),
-            route_first_seen=dict(data.get("route_first_seen", {})),  # v1: afwezig → leeg
+            route_first_seen=dict(route_first_seen),  # v1: afwezig → leeg
             last_seen=str(data.get("last_seen", "")),
-            catalog=data.get("catalog"),
-            price=data.get("price"),
+            catalog=catalog,
+            price=price,
         )
 
 
@@ -80,17 +93,24 @@ class Snapshot:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "Snapshot":
+        if not isinstance(data, dict):
+            raise ValueError("snapshot is geen object")
         version = data.get("version")
         if version not in (1, SNAPSHOT_VERSION):
             raise ValueError(f"onbekende snapshot-versie: {version}")
+        models = data.get("models", {})
+        routes_ok = data.get("routes_ok", {})
+        routes_error = data.get("routes_error", {})
+        if not all(isinstance(value, dict) for value in (models, routes_ok, routes_error)):
+            raise ValueError("ongeldige snapshot-vorm")
         # v1 → v2 migratie: prev_ts leeg, route_first_seen leeg
         return cls(
             version=SNAPSHOT_VERSION,
             ts=str(data.get("ts", "")),
             prev_ts=str(data.get("prev_ts", "")),
-            models={mid: ModelInfo.from_dict(m) for mid, m in data.get("models", {}).items()},
-            routes_ok=dict(data.get("routes_ok", {})),
-            routes_error=dict(data.get("routes_error", {})),
+            models={mid: ModelInfo.from_dict(m) for mid, m in models.items()},
+            routes_ok=dict(routes_ok),
+            routes_error=dict(routes_error),
         )
 
 
@@ -123,6 +143,8 @@ class HistoryEvent:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "HistoryEvent":
+        if not isinstance(data, dict):
+            raise ValueError("event is geen object")
         return cls(
             ts=str(data.get("ts", "")),
             route=str(data.get("route", "")),

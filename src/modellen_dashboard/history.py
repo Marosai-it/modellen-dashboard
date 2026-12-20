@@ -11,13 +11,30 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from .model import HistoryEvent, Snapshot
 
 MAX_EVENTS = 2000
+MAX_SNAPSHOTS = 500
 ARCHIVE_NAME = "history-archive.jsonl"
+
+
+def ensure_private_dir(path: Path) -> None:
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(path, 0o700)
+
+
+def _parse_ts(ts: str) -> datetime | None:
+    try:
+        parsed = datetime.fromisoformat(ts)
+    except (TypeError, ValueError):
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
 
 
 def diff(old: Snapshot | None, new: Snapshot) -> list[HistoryEvent]:
@@ -91,6 +108,8 @@ def diff(old: Snapshot | None, new: Snapshot) -> list[HistoryEvent]:
 def load_history(path: Path) -> list[HistoryEvent]:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict) or not isinstance(raw.get("events", []), list):
+            raise ValueError("ongeldige history-vorm")
         return [HistoryEvent.from_dict(e) for e in raw.get("events", [])]
     except (OSError, ValueError):
         return []
@@ -100,7 +119,7 @@ def _append_archive(archive_path: Path, events: list[HistoryEvent]) -> None:
     """Geroteerde events archiveren (append-only jsonl, 0600)."""
     if not events:
         return
-    archive_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    ensure_private_dir(archive_path.parent)
     with archive_path.open("a", encoding="utf-8") as handle:
         for event in events:
             handle.write(json.dumps(event.to_dict(), ensure_ascii=False, sort_keys=True) + "\n")
@@ -112,7 +131,7 @@ def append_events(path: Path, events: list[HistoryEvent], max_events: int = MAX_
 
     Retourneert aantal events in history.json na append.
     """
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    ensure_private_dir(path.parent)
     current = load_history(path)
     known_ids = {e.id for e in current}
     fresh: list[HistoryEvent] = []
@@ -146,18 +165,25 @@ def load_latest(state_dir: Path) -> Snapshot | None:
 
 
 def load_previous(state_dir: Path) -> Snapshot | None:
-    """Op een na nieuwste snapshot (voor 'verdwenen' rijen), of None."""
-    snap_dir = state_dir / "snapshots"
+    """Nieuwste genummerde snapshot ouder dan latest.json, of None."""
+    latest = load_latest(state_dir)
+    latest_ts = _parse_ts(latest.ts) if latest else None
+    if latest_ts is None:
+        return None
+    candidates: list[tuple[datetime, Snapshot]] = []
     try:
-        files = sorted(snap_dir.glob("*.json"))
+        files = list((state_dir / "snapshots").glob("*.json"))
     except OSError:
         return None
-    if len(files) < 2:
-        return None
-    try:
-        return Snapshot.from_dict(json.loads(files[-2].read_text(encoding="utf-8")))
-    except (OSError, ValueError):
-        return None
+    for path in files:
+        try:
+            snapshot = Snapshot.from_dict(json.loads(path.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            continue
+        ts = _parse_ts(snapshot.ts)
+        if ts is not None and ts < latest_ts:
+            candidates.append((ts, snapshot))
+    return max(candidates, key=lambda item: item[0])[1] if candidates else None
 
 
 def save_snapshot(state_dir: Path, snapshot: Snapshot, write_file: bool = True) -> Path | None:
@@ -167,16 +193,37 @@ def save_snapshot(state_dir: Path, snapshot: Snapshot, write_file: bool = True) 
     Als er al een bestand met deze ts is, wordt het niet overschreven (ts-collisie-guard).
     Retourneert het snapshot-pad, of None als het bestand niet is geschreven.
     """
-    state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-    (state_dir / "snapshots").mkdir(exist_ok=True)
+    ensure_private_dir(state_dir)
+    snap_dir = state_dir / "snapshots"
+    ensure_private_dir(snap_dir)
     name = snapshot.ts.replace(":", "").replace("+", "p")
-    snap_path = state_dir / "snapshots" / f"{name}.json"
+    snap_path = snap_dir / f"{name}.json"
     wrote = False
     if write_file and not snap_path.exists():
         _write_json(snap_path, snapshot.to_dict())
         wrote = True
     _write_json(state_dir / "latest.json", snapshot.to_dict())
+    if wrote:
+        _prune_snapshots(snap_dir)
     return snap_path if wrote else None
+
+
+def _prune_snapshots(snap_dir: Path) -> None:
+    files = list(snap_dir.glob("*.json"))
+    if len(files) <= MAX_SNAPSHOTS:
+        return
+    dated: list[tuple[datetime, Path]] = []
+    fallback = datetime.min.replace(tzinfo=timezone.utc)
+    for path in files:
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            ts = _parse_ts(str(raw.get("ts", ""))) if isinstance(raw, dict) else None
+        except (OSError, ValueError):
+            ts = None
+        dated.append((ts or fallback, path))
+    dated.sort(key=lambda item: item[0])
+    for _ts, path in dated[: len(files) - MAX_SNAPSHOTS]:
+        path.unlink()
 
 
 def _write_json(path: Path, data: dict[str, Any]) -> None:

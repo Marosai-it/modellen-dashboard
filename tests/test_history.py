@@ -134,6 +134,43 @@ def test_load_previous_returns_second_newest(tmp_path: Path):
     assert prev is not None and prev.ts == "2026-12-20T10:00:00.000000+00:00"
 
 
+def test_load_previous_with_change_only_latest(tmp_path: Path):
+    save_snapshot(tmp_path, _snap("2026-12-20T10:00:00+00:00", {}))
+    save_snapshot(tmp_path, _snap("2026-12-20T10:05:00+00:00", {}))
+    save_snapshot(tmp_path, _snap("2026-12-20T10:10:00+00:00", {}), write_file=False)
+    prev = load_previous(tmp_path)
+    assert prev is not None and prev.ts == "2026-12-20T10:05:00+00:00"
+
+
+def test_load_rejects_wrong_json_shapes(tmp_path: Path):
+    latest = tmp_path / "latest.json"
+    for raw in ([], {"version": 2, "models": []}, {"version": 2, "models": {"m": []}}):
+        latest.write_text(json.dumps(raw), encoding="utf-8")
+        assert load_latest(tmp_path) is None
+    history = tmp_path / "history.json"
+    for raw in ([], {"events": {}}, {"events": [[]]}):
+        history.write_text(json.dumps(raw), encoding="utf-8")
+        assert load_history(history) == []
+
+
+def test_snapshot_retention_and_private_permissions(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr("modellen_dashboard.history.MAX_SNAPSHOTS", 2)
+    state = tmp_path / "state"
+    state.mkdir()
+    state.chmod(0o755)
+    for ts in ("2026-12-20T10:00:00+00:00", "2026-12-20T10:05:00+00:00", "2026-12-20T10:10:00+00:00"):
+        save_snapshot(state, _snap(ts, {}))
+    files = list((state / "snapshots").glob("*.json"))
+    assert len(files) == 2
+    assert load_latest(state).ts == "2026-12-20T10:10:00+00:00"
+    assert load_previous(state).ts == "2026-12-20T10:05:00+00:00"
+    assert state.stat().st_mode & 0o777 == 0o700
+    assert (state / "snapshots").stat().st_mode & 0o777 == 0o700
+    assert (state / "latest.json").stat().st_mode & 0o777 == 0o600
+    append_events(state / "history.json", [HistoryEvent(ts="t", route="api", event="model_new", model="m")])
+    assert (state / "history.json").stat().st_mode & 0o777 == 0o600
+
+
 def test_append_events_dedups_and_archives(tmp_path: Path):
     path = tmp_path / "history.json"
     e1 = HistoryEvent(ts="t1", route="api", event="model_new", model="m1")

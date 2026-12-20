@@ -11,13 +11,14 @@ import tempfile
 from pathlib import Path
 from typing import Iterable
 
+from .history import ensure_private_dir
 from .model import HistoryEvent
 
 READ_VERSION = 1
 
 
 def save_read(path: Path, ids: Iterable[str]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    ensure_private_dir(path.parent)
     fd, tmp = tempfile.mkstemp(prefix=".read-", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
@@ -34,6 +35,8 @@ def load_read(path: Path, valid_ids: set[str]) -> set[str]:
     """Lees read-state; prune IDs die niet meer in history voorkomen (en sla dan meteen op)."""
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict) or not isinstance(raw.get("read", []), list):
+            raise ValueError("ongeldige read-state-vorm")
         ids = {str(i) for i in raw.get("read", [])}
     except (OSError, ValueError):
         ids = set()

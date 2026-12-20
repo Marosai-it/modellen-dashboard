@@ -53,12 +53,18 @@ def catalog_entries(cache_path: Path = CATALOG_CACHE) -> tuple[dict[str, dict[st
         return {}, "onverwacht cacheformaat"
     for key, blob in raw.items():
         payload = blob.get("payload", {}) if isinstance(blob, dict) else {}
+        if not isinstance(payload, dict) or not isinstance(payload.get("models", []), list):
+            return {}, "onverwacht cacheformaat"
         for m in payload.get("models", []):
+            if not isinstance(m, dict):
+                return {}, "onverwacht cacheformaat"
             mid = m.get("id")
             if not isinstance(mid, str):
                 continue
             params = m.get("parameters") or {}
             caps = m.get("capabilities") or {}
+            if not isinstance(params, dict) or not isinstance(caps, dict):
+                return {}, "onverwacht cacheformaat"
             entry = {
                 "label": m.get("label", mid),
                 "description": m.get("description", ""),
