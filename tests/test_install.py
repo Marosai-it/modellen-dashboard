@@ -15,6 +15,7 @@ def _copy_checkout(repo: Path) -> None:
     shutil.copy2(ROOT / "install.sh", repo / "install.sh")
     shutil.copy2(ROOT / "modellen-dashboard.desktop.in", repo / "modellen-dashboard.desktop.in")
     shutil.copytree(ROOT / "systemd", repo / "systemd")
+    shutil.copytree(ROOT / "bin", repo / "bin")
 
 
 def _run_install(repo: Path, home: Path, *, relative: bool = False) -> None:
@@ -34,7 +35,8 @@ def _run_install(repo: Path, home: Path, *, relative: bool = False) -> None:
 def _executable(path: Path, prefix: str) -> str:
     for line in path.read_text(encoding="utf-8").splitlines():
         if line.startswith(prefix):
-            return shlex.split(line[len(prefix):], posix=True)[0]
+            value = shlex.split(line[len(prefix):], posix=True)[0]
+            return value.replace("%%", "%")
     raise AssertionError(f"geen {prefix} in {path}")
 
 
@@ -64,3 +66,26 @@ def test_install_canonicalizes_relative_path_and_escapes_exec(tmp_path: Path):
     home = tmp_path / "home"
     _run_install(repo, home, relative=True)
     _assert_installed(repo.resolve(), home)
+
+
+def _assert_native_validators(desktop: Path, units: Path) -> None:
+    if shutil.which("desktop-file-validate"):
+        result = subprocess.run(["desktop-file-validate", str(desktop)], capture_output=True, text=True)
+        assert result.returncode == 0, result.stdout + result.stderr
+    if shutil.which("systemd-analyze"):
+        for service in units.glob("*.service"):
+            result = subprocess.run(["systemd-analyze", "verify", str(service)], capture_output=True, text=True)
+            assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_install_escapes_literal_dollar_and_backtick_paths(tmp_path: Path):
+    repo = tmp_path / "dollar ${HOME} `tick` & |"
+    _copy_checkout(repo)
+    home = tmp_path / "home"
+    _run_install(repo, home)
+    desktop = home / ".local/share/applications/modellen-dashboard.desktop"
+    units = home / ".config/systemd/user"
+    assert "@REPO@" not in desktop.read_text(encoding="utf-8")
+    for service in units.glob("*.service"):
+        assert "@REPO@" not in service.read_text(encoding="utf-8")
+    _assert_native_validators(desktop, units)

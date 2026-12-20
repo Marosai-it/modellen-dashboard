@@ -19,20 +19,37 @@ import sys
 repo = Path(sys.argv[1])
 desktop_dst = Path(sys.argv[2])
 units_dst = Path(sys.argv[3])
-# Templates zetten het pad tussen double quotes. Escape de inhoud voor zowel
-# desktop-entry als systemd, inclusief literal percent tekens.
-escaped_repo = str(repo).replace("\\", "\\\\").replace('"', '\\"').replace("%", "%%")
+# Templates zetten het pad tussen double quotes. Desktop en systemd hebben
+# verschillende regels voor dollar, backtick, backslash en percent.
+def escape_desktop(value: str) -> str:
+    return (
+        value.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("`", "\\\\`")
+        .replace("$", "\\\\$")
+        .replace("%", "%%")
+    )
 
 
-def render(source: Path, destination: Path) -> None:
+def escape_systemd(value: str) -> str:
+    # Het executable-pad is het eerste argument; systemd expandert geen
+    # variabele daar. Literal dollars en backticks blijven daarom ongemoeid.
+    return (
+        value.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("%", "%%")
+    )
+
+
+def render(source: Path, destination: Path, escape) -> None:
     text = source.read_text(encoding="utf-8")
-    destination.write_text(text.replace("@REPO@", escaped_repo), encoding="utf-8")
+    destination.write_text(text.replace("@REPO@", escape(str(repo))), encoding="utf-8")
 
 
-render(repo / "modellen-dashboard.desktop.in", desktop_dst)
+render(repo / "modellen-dashboard.desktop.in", desktop_dst, escape_desktop)
 for source in sorted((repo / "systemd").glob("modellen-dashboard-*")):
     if source.suffix in {".service", ".timer"}:
-        render(source, units_dst / source.name)
+        render(source, units_dst / source.name, escape_systemd)
 PY
 
 chmod +x "$desktop_dst"
