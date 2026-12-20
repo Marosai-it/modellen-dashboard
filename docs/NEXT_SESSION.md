@@ -4,7 +4,7 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
-- [x] **WO-6.32 Latency-import design spike** — ✅ 2026-12-20: het design is geaccepteerd. MD-002 is publiek generiek en blijft open voor producer, loader en UI. Het lokale, gitignored ontwerp beschrijft een private producer die gesanitiseerde `latency.json` (0600) buiten de repo schrijft; de publieke loader leest en valideert alleen dat bestand en voert nooit een benchmark of private helper uit. Aggregatie is beperkt tot dezelfde combinatie van model, route, metric scope, protocol-ID en bekende aliasversie; timestamps en geschatte tokens blijven expliciet. Er is geen implementatiecode geschreven en geen env-bestand of live meting gelezen. Commit/push is goedgekeurd; exacte staged-tree-verificatie en CI-close-out volgen volgens NORMS regel 11.
+- [x] **WO-6.32 Latency-import design spike** — ✅ 2026-12-20: het design is geaccepteerd. MD-002 is publiek generiek en blijft open voor producer, loader en UI. Het lokale, gitignored ontwerp beschrijft een private producer die gesanitiseerde `latency.json` (0600) buiten de repo schrijft; de publieke loader leest en valideert alleen dat bestand en voert nooit een benchmark of private helper uit. Aggregatie is beperkt tot dezelfde combinatie van model, route, metric scope, protocol-ID en bekende aliasversie; timestamps en geschatte tokens blijven expliciet. Er is geen implementatiecode geschreven en geen env-bestand of live meting gelezen. De exacte staged tree doorstond 200 tests en de secret-scan. Feature-commit `1fa1fc0` is gepusht en Actions-run 50683782343 is groen.
 
 - [x] **WO-6.31 Budgetoverzicht design spike** — ✅ 2026-12-20: het design is geaccepteerd. MD-001 is publiek generiek zonder scriptkoppeling en blijft open voor implementatie. Het lokale, gitignored ontwerp beschrijft een GET-only collector in het bestaande vibe-python/credentialpad met uitsluitend de budgetcredential of OIDC, gewhitelist en gevalideerde `budget.json` (0600) buiten de repo en een UI die alleen dat bestand leest. Fallback is een private producer met hetzelfde contract. Er is geen implementatiecode geschreven en geen env-bestand of live output gelezen. De exacte staged tree doorstond 200 tests en de secret-scan. Feature-commit `c778625` is gepusht en Actions-run 50682909757 is groen.
 
@@ -88,11 +88,11 @@ Last updated: 2026-12-20
 ## Slotblok (WO-6.32 design)
 
 - Datum: 2026-12-20
-- Waar gebleven: WO-6.31 en zijn close-out zijn gepusht met groene CI. Het WO-6.32-design is geaccepteerd; de docs zijn nog niet gecommit.
+- Waar gebleven: WO-6.31 en zijn close-out zijn gepusht met groene CI. Het WO-6.32-design is geaccepteerd en de docs zijn gepusht; MD-002 blijft open voor producer, loader en UI.
 - Beleid: MD-002 wordt handmatige latency-import met behoud van GET-only. Een private producer schrijft gesanitiseerde `latency.json` (0600) buiten de repo; de publieke app leest alleen dat bestand en voert nooit een benchmark of private helper uit.
 - Scriptreview: alleen de wrapper en helper zijn na toestemming gelezen, zonder env-bestand of live output. De default benchmark doet inferentie; `--list` en `--dry-run` doen dat niet maar leveren geen latency. API- en OIDC-metrics hebben verschillende scopes en zijn niet direct vergelijkbaar.
 - Ontwerp: eerst een latency-sectie in de modeldetails, niet een tabelkolom. Metric scope, timestamp, geschatte tokenaantallen en verouderde data blijven expliciet; geen ranking over verschillende metric scopes.
-- Verificatie: de publieke backlog behoudt 22 rijen met vier kolommen; secret-scan en diff-check zijn schoon. De exacte staged-tree-run volgt vóór een eventuele docscommit.
-- Open: de goedgekeurde push en automatische CI-close-out. Daarna zijn afzonderlijke goedkeuringen nodig voor producer, loader en UI.
+- Verificatie: de publieke backlog behoudt 22 rijen met vier kolommen; secret-scan en diff-check zijn schoon. De exacte staged tree doorstond 200 tests en Actions-run 50683782343 is groen.
+- Open: afzonderlijke goedkeuringen voor producer, loader en UI. State-schema, protocol-ID/aliasresolutie, retentie en aggregatie blijven ontwerpkeuzes.
 - Volgende na design: synthetische sanitizer/loader-tests en pas daarna een afzonderlijke UI-work order.
-- Blokkades: geen code-blokkades; push en CI zijn nog open.
+- Blokkades: geen code-blokkades; implementatie is niet gestart.
