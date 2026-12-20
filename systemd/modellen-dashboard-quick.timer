@@ -1,0 +1,10 @@
+[Unit]
+Description=Modellen-dashboard quick poll elke 30 seconden (vangt kortlevende aliases)
+
+[Timer]
+OnCalendar=*:*:00/30
+AccuracySec=5s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

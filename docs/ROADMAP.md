@@ -21,6 +21,7 @@ Last updated: 2026-12-20
 - 2026-12-20 — **State buiten de repo: `~/.local/state/modellen-dashboard/`.** Reden: zelfde patroon als mistral-model-watch; snapshots zijn runtime-data, geen code.
 - 2026-12-20 — **New-alias detectie via snapshot-diff in de collector (elke 5 min via timer), niet alleen in de UI.** Reden: "kort een nieuwe alias bereikbaar" wil je ook vangen als de UI dicht is.
 - 2026-12-20 — **Prijzen: seed in `data/prices.json` + best-effort refresh van docs.mistral.ai (dagelijks).** Reden: er is geen machine-readable pricing API; docs scrappen is brittle → bij falen behouden we de seed en loggen een event. Te evalueren na fase 3.
+- 2026-12-20 — **Nano-review (mistral-5-0-nano)**: oordeel AANPASSINGEN GEWENST; majors = route-herstel-storm (67 valse model_new, live bevestigd), catalog-falen stil, ts-collisies, retentie zonder archief. Goedgekeurd door de mens: quick poll 30 s + change-only snapshots, route-storm fix, schema v2, archief+prune. Zie docs/sessions/2026-12-20.md.
 
 ## Metrics (criterium 20)
 

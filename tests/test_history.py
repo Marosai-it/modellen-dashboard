@@ -1,10 +1,19 @@
-"""Tests voor snapshot-diff → history-events."""
+"""Tests voor snapshot-diff → history-events + state lezen/schrijven."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
-from modellen_dashboard.history import append_events, diff, load_history, load_latest, save_snapshot
-from modellen_dashboard.model import HistoryEvent, ModelInfo, Snapshot
+from modellen_dashboard.history import (
+    ARCHIVE_NAME,
+    append_events,
+    diff,
+    load_history,
+    load_latest,
+    load_previous,
+    save_snapshot,
+)
+from modellen_dashboard.model import HistoryEvent, ModelInfo, Snapshot, event_id
 
 
 def _snap(
@@ -17,43 +26,61 @@ def _snap(
 
 
 def test_diff_new_and_removed_models():
-    old = _snap("2026-12-20T10:00:00+00:00", {"mistral-large-4-0": ModelInfo(id="mistral-large-4-0", routes=["api"])})
+    old = _snap("t1", {"mistral-large-4-0": ModelInfo(id="mistral-large-4-0", routes=["api"])})
     new = _snap(
-        "2026-12-20T10:05:00+00:00",
+        "t2",
         {
             "mistral-large-4-0": ModelInfo(id="mistral-large-4-0", routes=["api"]),
             "mistral-large-4-1": ModelInfo(id="mistral-large-4-1", routes=["api", "oidc"]),
         },
+        routes_ok={"api": True, "oidc": True},
     )
     events = diff(old, new)
     assert {(e.event, e.model, e.route) for e in events} == {
         ("model_new", "mistral-large-4-1", "api"),
         ("model_new", "mistral-large-4-1", "oidc"),
     }
+    assert all(e.window == "t1..t2" for e in events)
+    assert all(e.id for e in events)
 
 
 def test_diff_removed_model():
-    old = _snap("t1", {"x-old": ModelInfo(id="x-old", routes=["oidc"])})
-    new = _snap("t2", {})
+    old = _snap("t1", {"x-old": ModelInfo(id="x-old", routes=["oidc"])}, routes_ok={"oidc": True})
+    new = _snap("t2", {}, routes_ok={"oidc": True})
     events = diff(old, new)
     assert [(e.event, e.model) for e in events] == [("model_removed", "x-old")]
 
 
-def test_diff_route_down_up():
+def test_diff_route_down_up_and_recovery():
     old = _snap("t1", {}, routes_ok={"api": True})
     new = _snap("t2", {}, routes_ok={"api": False}, routes_error={"api": "HTTP 401"})
     events = diff(old, new)
     assert [(e.event, e.detail) for e in events] == [("route_down", "HTTP 401")]
     back = _snap("t3", {}, routes_ok={"api": True})
-    assert [e.event for e in diff(new, back)] == ["route_up"]
+    events = diff(new, back)
+    assert [e.event for e in events] == ["route_up"]
+    assert events[0].detail == "route_recovery"  # herstel na outage
 
 
-def test_diff_price_changed():
+def test_diff_suppresses_model_events_for_down_routes():
+    # route api was ok in t1, down in t2 → géén model_removed storm
+    old = _snap("t1", {"m": ModelInfo(id="m", routes=["api"])}, routes_ok={"api": True})
+    new = _snap("t2", {}, routes_ok={"api": False}, routes_error={"api": "down"})
+    events = diff(old, new)
+    assert [e.event for e in events] == ["route_down"]
+    # en andersom: route up in t2 → geen model_new storm
+    back = _snap("t3", {"m": ModelInfo(id="m", routes=["api"])}, routes_ok={"api": True})
+    events = diff(new, back)
+    assert [e.event for e in events] == ["route_up"]
+
+
+def test_diff_price_changed_structured_detail():
     old = _snap("t1", {"m": ModelInfo(id="m", routes=["api"], price={"input": 1.0})})
     new = _snap("t2", {"m": ModelInfo(id="m", routes=["api"], price={"input": 0.5})})
     events = diff(old, new)
     assert [e.event for e in events] == ["price_changed"]
-    assert events[0].model == "m"
+    detail = json.loads(events[0].detail)
+    assert detail == {"old": {"input": 1.0}, "new": {"input": 0.5}}
 
 
 def test_first_snapshot_has_no_model_events():
@@ -61,27 +88,65 @@ def test_first_snapshot_has_no_model_events():
     assert diff(None, new) == []
 
 
+def test_event_id_stable_and_distinct():
+    a = HistoryEvent(ts="t", route="api", event="model_new", model="m")
+    b = HistoryEvent(ts="t", route="api", event="model_new", model="m")
+    c = HistoryEvent(ts="t2", route="api", event="model_new", model="m")
+    assert a.id == b.id == event_id("t", "api", "model_new", "m")
+    assert a.id != c.id
+
+
+def test_snapshot_v1_migrates_to_v2(tmp_path: Path):
+    v1 = {
+        "version": 1,
+        "ts": "2026-12-20T10:00:00+00:00",
+        "models": {"m": {"id": "m", "routes": ["api"], "first_seen": "x", "last_seen": "y", "catalog": None, "price": None}},
+        "routes_ok": {"api": True},
+        "routes_error": {},
+    }
+    path = tmp_path / "latest.json"
+    path.write_text(json.dumps(v1))
+    snap = load_latest(tmp_path)
+    assert snap is not None and snap.version == 2
+    assert snap.prev_ts == ""
+    assert snap.models["m"].route_first_seen == {}
+
+
 def test_save_and_load_snapshot_roundtrip(tmp_path: Path):
-    snap = _snap("2026-12-20T10:00:00+00:00", {"m": ModelInfo(id="m", routes=["api", "oidc"], first_seen="x")})
+    snap = _snap("2026-12-20T10:00:00.000000+00:00", {"m": ModelInfo(id="m", routes=["api", "oidc"], first_seen="x")})
     save_snapshot(tmp_path, snap)
     loaded = load_latest(tmp_path)
     assert loaded is not None and loaded.models["m"].routes == ["api", "oidc"]
     assert (tmp_path / "snapshots").is_dir()
-
-
-def test_append_events_trims_and_persists(tmp_path: Path):
-    path = tmp_path / "history.json"
-    events = [HistoryEvent(ts="t", route="api", event="model_new", model=f"m{i}") for i in range(5)]
-    assert append_events(path, events, max_events=3) == 3
-    loaded = load_history(path)
-    assert [e.model for e in loaded] == ["m2", "m3", "m4"]
+    # change-only: write_file=False → geen nieuw bestand
+    snap2 = _snap("2026-12-20T10:00:30.000000+00:00", {"m": ModelInfo(id="m", routes=["api"])})
+    assert save_snapshot(tmp_path, snap2, write_file=False) is None
+    assert len(list((tmp_path / "snapshots").glob("*.json"))) == 1
+    assert load_latest(tmp_path).ts == snap2.ts  # latest.json wel bijgewerkt
 
 
 def test_load_previous_returns_second_newest(tmp_path: Path):
-    from modellen_dashboard.history import load_previous  # noqa: F401
-    assert load_previous(tmp_path) is None  # geen snapshots
-    save_snapshot(tmp_path, _snap("2026-12-20T10:00:00+00:00", {}))
-    assert load_previous(tmp_path) is None  # nog maar één
-    save_snapshot(tmp_path, _snap("2026-12-20T10:05:00+00:00", {}))
+    assert load_previous(tmp_path) is None
+    save_snapshot(tmp_path, _snap("2026-12-20T10:00:00.000000+00:00", {}))
+    assert load_previous(tmp_path) is None
+    save_snapshot(tmp_path, _snap("2026-12-20T10:05:00.000000+00:00", {}))
     prev = load_previous(tmp_path)
-    assert prev is not None and prev.ts == "2026-12-20T10:00:00+00:00"
+    assert prev is not None and prev.ts == "2026-12-20T10:00:00.000000+00:00"
+
+
+def test_append_events_dedups_and_archives(tmp_path: Path):
+    path = tmp_path / "history.json"
+    e1 = HistoryEvent(ts="t1", route="api", event="model_new", model="m1")
+    e1_dup = HistoryEvent(ts="t1", route="api", event="model_new", model="m1")
+    assert append_events(path, [e1, e1_dup]) == 1  # dedup op id
+    many = [HistoryEvent(ts=f"x{i}", route="api", event="model_new", model=f"m{i}") for i in range(5)]
+    total = append_events(path, many, max_events=3)
+    assert total == 3
+    loaded = load_history(path)
+    assert len(loaded) == 3  # laatste 3
+    # archief bevat de geroteerde events
+    archive = tmp_path / ARCHIVE_NAME
+    assert archive.exists()
+    archived = [json.loads(line) for line in archive.read_text().splitlines()]
+    assert all("id" in a for a in archived)
+    assert len(archived) == 6 - 3

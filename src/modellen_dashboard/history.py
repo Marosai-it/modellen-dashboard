@@ -1,4 +1,11 @@
-"""Snapshot-diff → history-events (nieuwe/verdwenen aliases, route down/up, prijswijzigingen)."""
+"""Snapshot-diff → history-events + lezen/schrijven van state.
+
+Wijzigingen 2026-12-20 (na nano-review, WO-4.1/4.2):
+- model-events alleen voor routes die in de betreffende snapshot ok waren
+  (route-herstel geeft anders een model_new/model_removed-storm);
+- events krijgen een stabiel id en een detectie-venster (window);
+- append_events dedupet op id en archiveert geroteerde events naar history-archive.jsonl.
+"""
 from __future__ import annotations
 
 import json
@@ -10,37 +17,61 @@ from typing import Any
 from .model import HistoryEvent, Snapshot
 
 MAX_EVENTS = 2000
+ARCHIVE_NAME = "history-archive.jsonl"
 
 
 def diff(old: Snapshot | None, new: Snapshot) -> list[HistoryEvent]:
     """Events tussen twee snapshots. old=None → alleen route-status events."""
+    window = f"{old.ts}..{new.ts}" if old and old.ts else ""
     events: list[HistoryEvent] = []
     for route, ok in sorted(new.routes_ok.items()):
         was_ok = old.routes_ok.get(route) if old else None
         if was_ok is not None and was_ok != ok:
+            detail = "" if ok else new.routes_error.get(route, "")
+            if ok and was_ok is False:
+                detail = "route_recovery"  # herstel na outage, geen echte nieuwe modellen
             events.append(
                 HistoryEvent(
                     ts=new.ts,
                     route=route,
                     event="route_up" if ok else "route_down",
-                    detail="" if ok else new.routes_error.get(route, ""),
+                    detail=detail,
+                    window=window,
                 )
             )
     if old is None:
         return events
     old_models, new_models = old.models, new.models
+
+    def _route_ok(snap: Snapshot, route: str) -> bool:
+        # ontbrekende key = route was onbekend in die snapshot (eerste keer) → treat as ok;
+        # expliciete False = outage → model-events onderdrukken
+        return bool(snap.routes_ok.get(route, True))
+
+    def _healthy_both(route: str) -> bool:
+        # alleen als de route in OUDE én NIEUWE snapshot up was, is een model echt weg/nieuw;
+        # bij een outage (down in één van beide) is het route-ruis, geen alias-event
+        return _route_ok(old, route) and _route_ok(new, route)
+
+    # nieuw model: alleen voor routes die in beide snapshots ok waren
     for mid in sorted(set(new_models) - set(old_models)):
         for route in new_models[mid].routes:
-            events.append(HistoryEvent(ts=new.ts, route=route, event="model_new", model=mid))
+            if _healthy_both(route):
+                events.append(HistoryEvent(ts=new.ts, route=route, event="model_new", model=mid, window=window))
+    # model weg: idem
     for mid in sorted(set(old_models) - set(new_models)):
         for route in old_models[mid].routes:
-            events.append(HistoryEvent(ts=new.ts, route=route, event="model_removed", model=mid))
+            if _healthy_both(route):
+                events.append(HistoryEvent(ts=new.ts, route=route, event="model_removed", model=mid, window=window))
+    # route-onderscheid binnen een model
     for mid in sorted(set(old_models) & set(new_models)):
         old_routes, new_routes = set(old_models[mid].routes), set(new_models[mid].routes)
         for route in sorted(new_routes - old_routes):
-            events.append(HistoryEvent(ts=new.ts, route=route, event="model_new", model=mid))
+            if _healthy_both(route):
+                events.append(HistoryEvent(ts=new.ts, route=route, event="model_new", model=mid, window=window))
         for route in sorted(old_routes - new_routes):
-            events.append(HistoryEvent(ts=new.ts, route=route, event="model_removed", model=mid))
+            if _healthy_both(route):
+                events.append(HistoryEvent(ts=new.ts, route=route, event="model_removed", model=mid, window=window))
         old_price, new_price = old_models[mid].price, new_models[mid].price
         if old_price != new_price and (old_price or new_price):
             events.append(
@@ -49,7 +80,8 @@ def diff(old: Snapshot | None, new: Snapshot) -> list[HistoryEvent]:
                     route="prices",
                     event="price_changed",
                     model=mid,
-                    detail=f"{old_price} -> {new_price}",
+                    detail=json.dumps({"old": old_price, "new": new_price}, sort_keys=True),
+                    window=window,
                 )
             )
     return events
@@ -63,23 +95,45 @@ def load_history(path: Path) -> list[HistoryEvent]:
         return []
 
 
+def _append_archive(archive_path: Path, events: list[HistoryEvent]) -> None:
+    """Geroteerde events archiveren (append-only jsonl, 0600)."""
+    if not events:
+        return
+    archive_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with archive_path.open("a", encoding="utf-8") as handle:
+        for event in events:
+            handle.write(json.dumps(event.to_dict(), ensure_ascii=False, sort_keys=True) + "\n")
+    os.chmod(archive_path, 0o600)
+
+
 def append_events(path: Path, events: list[HistoryEvent], max_events: int = MAX_EVENTS) -> int:
-    """Append events atomisch (0600). Retourneert aantal events in file na append."""
+    """Append events atomisch (0600), dedup op event-id; geroteerde events → archief.
+
+    Retourneert aantal events in history.json na append.
+    """
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     current = load_history(path)
-    current.extend(events)
-    trimmed = current[-max_events:]
+    known_ids = {e.id for e in current}
+    fresh: list[HistoryEvent] = []
+    for event in events:  # dedup tegen file én binnen de batch zelf
+        if event.id not in known_ids:
+            known_ids.add(event.id)
+            fresh.append(event)
+    current.extend(fresh)
+    if len(current) > max_events:
+        rotated, current = current[: len(current) - max_events], current[-max_events:]
+        _append_archive(path.parent / ARCHIVE_NAME, rotated)
     fd, tmp = tempfile.mkstemp(prefix=".history-", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump({"version": 1, "events": [e.to_dict() for e in trimmed]}, handle, ensure_ascii=False, indent=1)
+            json.dump({"version": 2, "events": [e.to_dict() for e in current]}, handle, ensure_ascii=False, indent=1)
             handle.write("\n")
         os.chmod(tmp, 0o600)
         os.replace(tmp, path)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)
-    return len(trimmed)
+    return len(current)
 
 
 def load_latest(state_dir: Path) -> Snapshot | None:
@@ -105,14 +159,23 @@ def load_previous(state_dir: Path) -> Snapshot | None:
         return None
 
 
-def save_snapshot(state_dir: Path, snapshot: Snapshot) -> Path:
-    """Schrijf snapshots/<ts>.json + werk latest.json bij. Retourneert snapshot-pad."""
+def save_snapshot(state_dir: Path, snapshot: Snapshot, write_file: bool = True) -> Path | None:
+    """Schrijf snapshots/<ts>.json (als write_file) + werk altijd latest.json bij.
+
+    write_file=False = change-only mode: geen nieuw snapshot-bestand, wel latest.json.
+    Als er al een bestand met deze ts is, wordt het niet overschreven (ts-collisie-guard).
+    Retourneert het snapshot-pad, of None als het bestand niet is geschreven.
+    """
     state_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     (state_dir / "snapshots").mkdir(exist_ok=True)
-    snap_path = state_dir / "snapshots" / f"{snapshot.ts.replace(':', '')}.json"
-    _write_json(snap_path, snapshot.to_dict())
+    name = snapshot.ts.replace(":", "").replace("+", "p")
+    snap_path = state_dir / "snapshots" / f"{name}.json"
+    wrote = False
+    if write_file and not snap_path.exists():
+        _write_json(snap_path, snapshot.to_dict())
+        wrote = True
     _write_json(state_dir / "latest.json", snapshot.to_dict())
-    return snap_path
+    return snap_path if wrote else None
 
 
 def _write_json(path: Path, data: dict[str, Any]) -> None:

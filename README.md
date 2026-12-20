@@ -25,7 +25,8 @@ State (snapshots + history) staat in `~/.local/state/modellen-dashboard/`.
 ```bash
 cp systemd/modellen-dashboard-*.service systemd/modellen-dashboard-*.timer ~/.config/systemd/user/
 systemctl --user daemon-reload
-systemctl --user enable --now modellen-dashboard-collect.timer   # elke 5 min: snapshot + nieuwe aliases
+systemctl --user enable --now modellen-dashboard-collect.timer   # elke 5 min: volledige collect
+systemctl --user enable --now modellen-dashboard-quick.timer      # elke 30 s: quick poll (vangt kortlevende aliases)
 systemctl --user enable --now modellen-dashboard-prices.timer      # dagelijks: prijzen verversen
 ```
 

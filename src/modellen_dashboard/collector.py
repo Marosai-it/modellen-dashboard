@@ -2,8 +2,11 @@
 
 Draait onder de vibe-python (OIDC-route). CLI:
 
-    python3 -m modellen_dashboard.collector [--state-dir DIR] [--routes catalog,api,oidc]
-                                            [--prices PATH] [--refresh-prices]
+    python3 -m modellen_dashboard.collector [--state-dir DIR] [--routes catalog,api,oidc]  # noqa: D301
+                                            [--prices PATH] [--refresh-prices] [--quick]
+
+--quick: alleen /v1/models via api+oidc (geen catalogus/prijzen) — voor de 30 s poll.
+Snapshots worden change-only weggeschreven (bij events of dag-heartbeat), plus latest.json.
 
 Exit 0 bij succes (ook als een route faalt — dan routes_ok[route]=false + event),
 exit 1 bij totale failure. Print een JSON-summary op stdout. Logt NOOIT credentials.
@@ -13,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 from . import prices as prices_mod
@@ -24,6 +28,16 @@ DEFAULT_STATE_DIR = Path.home() / ".local" / "state" / "modellen-dashboard"
 DEFAULT_PRICES = Path(__file__).resolve().parents[2] / "data" / "prices.json"
 
 
+def _heartbeat_due(state_dir: Path, ts: str) -> bool:
+    """True als er vandaag nog geen snapshot is — één heartbeat per dag."""
+    day = ts[:10]  # "2026-12-20"; bestandsnaam begint met de ts incl. streepjes
+    snap_dir = state_dir / "snapshots"
+    try:
+        return not any(f.name.startswith(day) for f in snap_dir.glob("*.json"))
+    except OSError:
+        return True
+
+
 def collect(
     state_dir: Path,
     routes: tuple[str, ...] = sources.ROUTES,
@@ -31,26 +45,27 @@ def collect(
     refresh_prices: bool = False,
     now: str | None = None,
 ) -> tuple[Snapshot, list[HistoryEvent]]:
-    """ Bouw een Snapshot uit de gevraagde routes + prijzen; schrijf state weg."""
+    """Bouw een Snapshot uit de gevraagde routes + prijzen; schrijf state weg."""
     ts = now or prices_mod.now_iso()
-    catalog = sources.catalog_entries() if "catalog" in routes else {}
+    catalog, catalog_error = sources.catalog_entries() if "catalog" in routes else ({}, "")
     route_models: dict[str, tuple[list[str], str]] = {}
     if "api" in routes:
         route_models["api"] = sources.api_models()
     if "oidc" in routes:
         route_models["oidc"] = sources.oidc_models()
+    if "catalog" in routes:
+        route_models["catalog"] = (sorted(catalog.keys()), catalog_error)
 
     price_table: dict[str, dict] = {}
+    price_events: list[HistoryEvent] = []
     if prices_path is not None:
-        if refresh_prices:
-            prices_mod.refresh(prices_path)
+        if refresh_prices and not prices_mod.refresh(prices_path):
+            price_events.append(
+                HistoryEvent(ts=ts, route="prices", event="price_refresh_failed", detail="parse of fetch mislukt; seed behouden")
+            )
         price_table = prices_mod.load(prices_path)
 
     previous = load_latest(state_dir)
-
-    # catalog-route: model-ID's = catalog keys
-    if "catalog" in routes:
-        route_models["catalog"] = (sorted(catalog.keys()), "")
 
     seen: dict[str, ModelInfo] = {}
     routes_ok: dict[str, bool] = {}
@@ -62,14 +77,17 @@ def collect(
             info = seen.setdefault(mid, ModelInfo(id=mid))
             if route not in info.routes:
                 info.routes.append(route)
-            info.last_seen = ts
+            # v2: per-route first_seen
+            if route not in info.route_first_seen:
+                info.route_first_seen[route] = ts
             if previous is not None and mid in previous.models:
                 info.first_seen = previous.models[mid].first_seen
+                info.route_first_seen = {**previous.models[mid].route_first_seen, **info.route_first_seen}
             else:
                 info.first_seen = ts
+            info.last_seen = ts
     for mid, info in seen.items():
         info.catalog = catalog.get(mid)
-        # prijs koppelen op id of alias
         info.price = price_table.get(mid)
         if info.price is None and info.catalog:
             for alias in info.catalog.get("aliases", []):
@@ -78,9 +96,17 @@ def collect(
                     break
         info.routes.sort()
 
-    snapshot = Snapshot(ts=ts, models=seen, routes_ok=routes_ok, routes_error=routes_error)
-    events = diff(previous, snapshot)
-    save_snapshot(state_dir, snapshot)
+    snapshot = Snapshot(
+        ts=ts,
+        prev_ts=previous.ts if previous else "",
+        models=seen,
+        routes_ok=routes_ok,
+        routes_error=routes_error,
+    )
+    events = diff(previous, snapshot) + price_events
+    # change-only: snapshot-bestand alleen bij events, eerste run of dag-heartbeat; latest.json altijd
+    write_file = bool(events) or previous is None or _heartbeat_due(state_dir, ts)
+    save_snapshot(state_dir, snapshot, write_file=write_file)
     if events:
         append_events(state_dir / "history.json", events)
     return snapshot, events
@@ -92,16 +118,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--routes", default=",".join(sources.ROUTES), help="bijv. catalog,api,oidc")
     parser.add_argument("--prices", type=Path, default=DEFAULT_PRICES)
     parser.add_argument("--refresh-prices", action="store_true", help="prijs-pagina eerst verversen (dagelijkse timer)")
+    parser.add_argument("--quick", action="store_true", help="alleen /v1/models api+oidc, geen catalogus/prijzen (30 s poll)")
     args = parser.parse_args(argv)
 
-    routes = tuple(r.strip() for r in args.routes.split(",") if r.strip())
+    routes = ("api", "oidc") if args.quick else tuple(r.strip() for r in args.routes.split(",") if r.strip())
     unknown = set(routes) - set(sources.ROUTES)
     if unknown:
         print(f"onbekende route(s): {sorted(unknown)}", file=sys.stderr)
         return 1
 
     try:
-        snapshot, events = collect(args.state_dir, routes, args.prices, args.refresh_prices)
+        snapshot, events = collect(
+            args.state_dir,
+            routes,
+            None if args.quick else args.prices,
+            args.refresh_prices and not args.quick,
+        )
     except Exception as exc:
         print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}))
         return 1

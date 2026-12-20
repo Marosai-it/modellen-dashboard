@@ -22,7 +22,8 @@ Fetcher = Callable[[str, float], str]
 
 
 def now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    # microseconden: uniek Genoeg voor gelijktijdige collects (UI-timer + systemd + handmatig)
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
 
 
 def load(path: Path) -> dict[str, dict[str, Any]]:

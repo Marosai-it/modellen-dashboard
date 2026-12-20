@@ -27,19 +27,22 @@ def _mistral_route():
     return mistral_route
 
 
-def catalog_entries(cache_path: Path = CATALOG_CACHE) -> dict[str, dict[str, Any]]:
-    """Curated catalogus uit Vibe's cache: {model_id: entry}.
+def catalog_entries(cache_path: Path = CATALOG_CACHE) -> tuple[dict[str, dict[str, Any]], str]:
+    """Curated catalogus uit Vibe's cache: ({model_id: entry}, error).
 
     Merge't alle credential-entries (api-key hash + oidc:v1:...); per entry
     worden label/description/max_context_length/reasoning/vision/recommended
-    overgenomen. Leest het bestand read-only; bij ontbreken: leeg.
+    overgenomen. Leest het bestand read-only. Errors worden NIET stilgeslikt
+    (nano-review: een onleesbare cache mag niet routes_ok[catalog]=True opleveren).
     """
     try:
         raw = json.loads(cache_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    except (OSError, ValueError) as exc:
+        return {}, f"{type(exc).__name__}: {exc}"
     merged: dict[str, dict[str, Any]] = {}
     sources: dict[str, list[str]] = {}
+    if not isinstance(raw, dict):
+        return {}, "onverwacht cacheformaat"
     for key, blob in raw.items():
         payload = blob.get("payload", {}) if isinstance(blob, dict) else {}
         for m in payload.get("models", []):
@@ -67,7 +70,7 @@ def catalog_entries(cache_path: Path = CATALOG_CACHE) -> dict[str, dict[str, Any
                 sources[mid].append(key[:16])
     for mid, keys in sources.items():
         merged[mid]["catalog_sources"] = keys
-    return merged
+    return merged, ""
 
 
 def api_models() -> tuple[list[str], str]:

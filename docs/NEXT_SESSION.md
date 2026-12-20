@@ -13,6 +13,9 @@ Last updated: 2026-12-20
   - DoD: `load_previous()` + removed-rows tests groen ✅; 20 tests totaal groen ✅.
 - [x] **WO-2.7 Desktop-launcher fix + Update-knop** — ✅ 2026-12-20: `install.sh` (cp + gio trust + update-desktop-database); Update-knop in header (`updater.update_repo` = git pull --ff-only als remote, anders melding) + collector + reload. PyGObject-bugs fixed (Box-subclass via constructor, Gio.ListStore ipv Gtk.ListStore, FilterChange.DIFFERENT, Adw.ViewSwitcher). 23 tests groen; `gio launch` opent de app.
 - [x] **WO-2.8 Multi-select capability-filter** — ✅ 2026-12-20: checkboxes (vision/tools/reasoning/zonder catalogus) ipv dropdown, AND-semantiek via `view.row_matches`; headless geverifieerd (all3→1, vision→2, zonder-catalogus→1 van 3).
+- [x] **WO-4.1 Event-semantiek + robuustheid** (goedgekeurd 2026-12-20 na nano-review): event-ID (hash), ts met microseconden, dedup in append_events, geroteerde events archiveren naar `history-archive.jsonl`, route-storm fix (geen model-events voor routes met routes_ok=false; route-herstel = route_up + detail=route_recovery), catalog-route error propageren.
+- [x] **WO-4.2 Snapshot v2 + change-only + quick poll**: schema v2 met per-route `route_first_seen` + detectie-venster (`prev_ts` op snapshot, `window` op event), v1 migreert gracieus; snapshot alleen bij change + heartbeat/dag; `--quick` mode (alleen api+oidc /v1/models) + systemd timer elke 30 s.
+- [ ] **WO-4.3 Gelezen/ongelezen UI** (na 4.1): read.json (prunen bij load), per-event toggle + select-all + "als gelezen markeren", ongelezen badge in expander.
 - [~] **WO-3.1–3.3 Periodiek** — unit-files + .desktop klaar in `systemd/`; ⬜ enablen op de desktop (`systemctl --user enable --now ...`).
 
 ## Slotblok (einde sessie)

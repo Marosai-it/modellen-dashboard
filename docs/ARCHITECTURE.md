@@ -37,7 +37,8 @@ collector (vibe-python)
   ├─ sources.api_models()       → GET /v1/models met MISTRAL_BUDGET_KEY|MISTRAL_API_KEY (via mistral_route)
   ├─ sources.oidc_models()      → GET /v1/models via Vibe OIDC (via mistral_route)
   ├─ history: diff vs vorige snapshot → events (model_new / model_removed / price_changed)
-  └─ schrijft: state-dir/snapshots/<ts>.json, latest.json, history.json (append, max N events)
+  └─ schrijft: state-dir/snapshots/<ts>.json (change-only: alleen bij events of dag-heartbeat), latest.json (altijd), history.json (append, dedup op event-id, geroteerde events → history-archive.jsonl)
+  └─ `--quick`: alleen /v1/models api+oidc — voor de 30 s systemd-timer (vangt kortlevende aliases)
 
 UI (system python3, GTK4)
   ├─ leest state-dir/latest.json + history.json
@@ -55,7 +56,7 @@ UI (system python3, GTK4)
 
 ## Contracten (interfaces)
 
-- `model.py`: `ModelInfo(id, routes: set[str], first_seen: str, last_seen: str, catalog: dict|None, price: dict|None)`, `Snapshot(version, ts, models: dict[str, ModelInfo], routes_ok: dict[str,bool])`, `HistoryEvent(ts, route, event, model, detail)`.
+- `model.py` (schema v2 sinds 2026-12-20): `ModelInfo(..., route_first_seen: dict[route, ts])`, `Snapshot(version=2, ts, prev_ts, models, routes_ok, routes_error)` (v1 migreert gracieus), `HistoryEvent(ts, route, event, model, detail, id, window)` — `id` = sha1(ts|route|event|model)[:12], `window` = detectie-venster `prev_ts..ts`.
 - `collector.collect(state_dir, routes=("catalog","api","oidc")) -> Snapshot`
 - `history.diff(old: Snapshot, new: Snapshot) -> list[HistoryEvent]`
 - `prices.load(path) -> dict[str, PriceEntry]`; `prices.refresh(path, fetcher=...) -> bool`

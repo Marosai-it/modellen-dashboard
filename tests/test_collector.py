@@ -8,7 +8,7 @@ from modellen_dashboard import collector, sources
 from modellen_dashboard.history import load_history, load_latest
 
 
-def _fake_catalog() -> dict:
+def _fake_catalog() -> tuple[dict, str]:
     return {
         "mistral-large-4-0": {
             "label": "Mistral Large 4",
@@ -18,7 +18,7 @@ def _fake_catalog() -> dict:
             "recommended": True,
             "aliases": ["mistral-large-4"],
         }
-    }
+    }, ""
 
 
 def _write_prices(path: Path) -> None:
@@ -32,41 +32,87 @@ def test_collect_builds_snapshot_and_history(tmp_path: Path, monkeypatch):
     prices = tmp_path / "prices.json"
     _write_prices(prices)
 
-    snap, events = collector.collect(tmp_path, prices_path=prices, now="2026-12-20T10:00:00+00:00")
+    snap, events = collector.collect(tmp_path, prices_path=prices, now="2026-12-20T10:00:00.000000+00:00")
 
+    assert snap.version == 2
     assert snap.routes_ok == {"catalog": True, "api": True, "oidc": True}
     assert set(snap.models) == {"mistral-large-4-0", "mistral-large-latest"}
     large = snap.models["mistral-large-4-0"]
     assert large.routes == ["api", "catalog", "oidc"]
+    # v2: per-route first_seen
+    assert large.route_first_seen == {"api": snap.ts, "catalog": snap.ts, "oidc": snap.ts}
     assert large.catalog["label"] == "Mistral Large 4"
     assert large.price == {"input": 0.7, "output": 2.1}  # via alias mistral-large-4
-    assert large.first_seen == "2026-12-20T10:00:00+00:00"
-    # eerste run: geen model_new events
-    assert events == []
+    assert large.first_seen == snap.ts
+    assert events == []  # eerste run: geen model_new events
     assert load_latest(tmp_path) is not None
 
 
-def test_collect_second_run_detects_new_alias(tmp_path: Path, monkeypatch):
+def test_collect_second_run_detects_new_alias_and_route_recovery(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(sources, "catalog_entries", lambda: _fake_catalog())
     monkeypatch.setattr(sources, "api_models", lambda: (["mistral-large-4-0"], ""))
     monkeypatch.setattr(sources, "oidc_models", lambda: (["mistral-large-4-0"], ""))
 
-    collector.collect(tmp_path, now="t1")
-    # t2: nieuwe alias via api, oidc-route valt uit
+    collector.collect(tmp_path, now="2026-12-20T10:00:00.000000+00:00")
+    # t2: nieuwe alias via api; oidc-route valt uit
     monkeypatch.setattr(sources, "api_models", lambda: (["mistral-large-4-0", "mistral-large-4-1"], ""))
     monkeypatch.setattr(sources, "oidc_models", lambda: ([], "HTTP 401"))
-    snap, events = collector.collect(tmp_path, now="t2")
+    snap, events = collector.collect(tmp_path, now="2026-12-20T10:00:30.000000+00:00")
 
-    new_events = [e for e in events if e.event == "model_new"]
-    assert {(e.model, e.route) for e in new_events} == {("mistral-large-4-1", "api")}
-    assert any(e.event == "route_down" and e.route == "oidc" for e in events)
-    # first_seen van bestaand model wordt behouden
-    assert snap.models["mistral-large-4-0"].first_seen == "t1"
-    assert any(e.event == "model_new" for e in load_history(tmp_path / "history.json"))
+    by_event = {}
+    for e in events:
+        by_event.setdefault(e.event, []).append(e)
+    # nieuwe alias: alleen model_new op api (oidc is down → geen model_removed storm)
+    assert {(e.model, e.route) for e in by_event.get("model_new", [])} == {("mistral-large-4-1", "api")}
+    assert not any(e.event == "model_removed" for e in events)  # route-storm onderdrukt
+    down = by_event.get("route_down", [])
+    assert len(down) == 1 and down[0].route == "oidc" and "HTTP 401" in down[0].detail
+    # detectie-venster + prev_ts
+    assert snap.prev_ts == "2026-12-20T10:00:00.000000+00:00"
+    assert all(e.window == f"{snap.prev_ts}..{snap.ts}" for e in events)
+    assert all(e.id for e in events)  # stabiel event-id
+    # first_seen keten behouden + per-route first_seen van t1
+    assert snap.models["mistral-large-4-0"].first_seen == "2026-12-20T10:00:00.000000+00:00"
+    assert snap.models["mistral-large-4-0"].route_first_seen["oidc"] == "2026-12-20T10:00:00.000000+00:00"
+    # t3: oidc herstelt → route_up met route_recovery, géén model_new-storm
+    monkeypatch.setattr(sources, "oidc_models", lambda: (["mistral-large-4-0", "mistral-large-4-1"], ""))
+    snap3, events3 = collector.collect(tmp_path, now="2026-12-20T10:01:00.000000+00:00")
+    ups = [e for e in events3 if e.event == "route_up"]
+    assert len(ups) == 1 and ups[0].detail == "route_recovery"
+    assert not any(e.event == "model_new" and e.route == "oidc" for e in events3)
+    assert snap3.models["mistral-large-4-1"].route_first_seen["oidc"] == snap3.ts
+
+
+def test_collect_change_only_snapshots(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(sources, "catalog_entries", lambda: _fake_catalog())
+    monkeypatch.setattr(sources, "api_models", lambda: (["mistral-large-4-0"], ""))
+    monkeypatch.setattr(sources, "oidc_models", lambda: (["mistral-large-4-0"], ""))
+
+    collector.collect(tmp_path, now="2026-12-20T10:00:00.000000+00:00")
+    n1 = len(list((tmp_path / "snapshots").glob("*.json")))
+    # zelfde data, andere ts, zelfde dag → geen nieuwe snapshot (change-only, heartbeat gehad)
+    collector.collect(tmp_path, now="2026-12-20T10:00:30.000000+00:00")
+    n2 = len(list((tmp_path / "snapshots").glob("*.json")))
+    assert n1 == 1 and n2 == 1
+    # wél change → nieuwe snapshot
+    monkeypatch.setattr(sources, "api_models", lambda: (["mistral-large-4-0", "mistral-large-4-1"], ""))
+    collector.collect(tmp_path, now="2026-12-20T10:01:00.000000+00:00")
+    n3 = len(list((tmp_path / "snapshots").glob("*.json")))
+    assert n3 == 2
+
+
+def test_collect_catalog_error_marks_route_down(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(sources, "catalog_entries", lambda: ({}, "ValueError: corrupt cache"))
+    monkeypatch.setattr(sources, "api_models", lambda: (["mistral-large-4-0"], ""))
+    monkeypatch.setattr(sources, "oidc_models", lambda: (["mistral-large-4-0"], ""))
+    snap, events = collector.collect(tmp_path, now="t1")
+    assert snap.routes_ok["catalog"] is False
+    assert "corrupt cache" in snap.routes_error["catalog"]
+    assert any(e.event == "route_down" and e.route == "catalog" for e in events) is False  # eerste run: geen route-event
 
 
 def test_collect_route_failure_is_not_fatal(tmp_path: Path, monkeypatch):
-    monkeypatch.setattr(sources, "catalog_entries", lambda: ({}))
+    monkeypatch.setattr(sources, "catalog_entries", lambda: ({}, ""))
     monkeypatch.setattr(sources, "api_models", lambda: ([], "API-key ontbreekt"))
     monkeypatch.setattr(sources, "oidc_models", lambda: (["mistral-large-4-0"], ""))
     snap, _ = collector.collect(tmp_path, now="t1")
@@ -75,7 +121,7 @@ def test_collect_route_failure_is_not_fatal(tmp_path: Path, monkeypatch):
 
 
 def test_main_cli_exit_codes(tmp_path: Path, monkeypatch, capsys):
-    monkeypatch.setattr(sources, "catalog_entries", lambda: (_fake_catalog()))
+    monkeypatch.setattr(sources, "catalog_entries", lambda: _fake_catalog())
     monkeypatch.setattr(sources, "api_models", lambda: (["mistral-large-4-0"], ""))
     monkeypatch.setattr(sources, "oidc_models", lambda: (["mistral-large-4-0"], ""))
     rc = collector.main(["--state-dir", str(tmp_path), "--prices", str(tmp_path / "p.json")])
@@ -83,3 +129,8 @@ def test_main_cli_exit_codes(tmp_path: Path, monkeypatch, capsys):
     out = json.loads(capsys.readouterr().out)
     assert out["ok"] is True and out["models"] == 1
     assert collector.main(["--state-dir", str(tmp_path), "--routes", "bogus"]) == 1
+    # --quick: alleen api+oidc, geen prijzen
+    rc = collector.main(["--state-dir", str(tmp_path), "--quick"])
+    assert rc == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["routes_ok"] == {"api": True, "oidc": True}

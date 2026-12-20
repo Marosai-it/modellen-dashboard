@@ -1,13 +1,24 @@
 """Datamodel: ModelInfo, Snapshot, HistoryEvent.
 
 Contracten staan in docs/ARCHITECTURE.md — bij wijziging dit bestand én die doc mee updaten.
+
+Schema v2 (2026-12-20, na nano-review): per-route first_seen (route_first_seen),
+detectie-venster (Snapshot.prev_ts, HistoryEvent.window), stabiel event-ID.
+v1-snapshots worden gracieus gemigreerd bij het laden.
 """
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 from typing import Any
 
-SNAPSHOT_VERSION = 1
+SNAPSHOT_VERSION = 2
+
+
+def event_id(ts: str, route: str, event: str, model: str) -> str:
+    """Stabiel event-ID: hash van de kernvelden (exclusief detail)."""
+    raw = f"{ts}|{route}|{event}|{model}"
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
 
 
 @dataclass
@@ -16,7 +27,8 @@ class ModelInfo:
 
     id: str
     routes: list[str] = field(default_factory=list)  # subset van ("catalog", "api", "oidc")
-    first_seen: str = ""  # ISO-ts van eerste snapshot waarin hij voorkwam
+    first_seen: str = ""  # ISO-ts van eerste snapshot waarin hij voorkwam (willekeurige route)
+    route_first_seen: dict[str, str] = field(default_factory=dict)  # v2: route → ts
     last_seen: str = ""
     catalog: dict[str, Any] | None = None  # curated catalogus-entry (label, ctx, vision, ...)
     price: dict[str, Any] | None = None  # {input, output, cached_input, currency, source, updated}
@@ -26,6 +38,7 @@ class ModelInfo:
             "id": self.id,
             "routes": sorted(self.routes),
             "first_seen": self.first_seen,
+            "route_first_seen": dict(sorted(self.route_first_seen.items())),
             "last_seen": self.last_seen,
             "catalog": self.catalog,
             "price": self.price,
@@ -37,6 +50,7 @@ class ModelInfo:
             id=str(data["id"]),
             routes=list(data.get("routes", [])),
             first_seen=str(data.get("first_seen", "")),
+            route_first_seen=dict(data.get("route_first_seen", {})),  # v1: afwezig → leeg
             last_seen=str(data.get("last_seen", "")),
             catalog=data.get("catalog"),
             price=data.get("price"),
@@ -49,6 +63,7 @@ class Snapshot:
 
     version: int = SNAPSHOT_VERSION
     ts: str = ""
+    prev_ts: str = ""  # v2: ts van vorige snapshot (detectie-venster)
     models: dict[str, ModelInfo] = field(default_factory=dict)
     routes_ok: dict[str, bool] = field(default_factory=dict)
     routes_error: dict[str, str] = field(default_factory=dict)
@@ -57,6 +72,7 @@ class Snapshot:
         return {
             "version": self.version,
             "ts": self.ts,
+            "prev_ts": self.prev_ts,
             "models": {mid: m.to_dict() for mid, m in sorted(self.models.items())},
             "routes_ok": self.routes_ok,
             "routes_error": self.routes_error,
@@ -64,11 +80,14 @@ class Snapshot:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "Snapshot":
-        if data.get("version") != SNAPSHOT_VERSION:
-            raise ValueError(f"onbekende snapshot-versie: {data.get('version')}")
+        version = data.get("version")
+        if version not in (1, SNAPSHOT_VERSION):
+            raise ValueError(f"onbekende snapshot-versie: {version}")
+        # v1 → v2 migratie: prev_ts leeg, route_first_seen leeg
         return cls(
             version=SNAPSHOT_VERSION,
             ts=str(data.get("ts", "")),
+            prev_ts=str(data.get("prev_ts", "")),
             models={mid: ModelInfo.from_dict(m) for mid, m in data.get("models", {}).items()},
             routes_ok=dict(data.get("routes_ok", {})),
             routes_error=dict(data.get("routes_error", {})),
@@ -84,6 +103,12 @@ class HistoryEvent:
     event: str  # "model_new" | "model_removed" | "route_down" | "route_up" | "price_changed" | ...
     model: str = ""
     detail: str = ""
+    id: str = ""  # v2: stabiel event-ID (hash); bij fehlen wordt hij bij from_dict afgeleid
+    window: str = ""  # v2: detectie-venster "prev_ts..ts" (leeg bij eerste snapshot)
+
+    def __post_init__(self) -> None:
+        if not self.id:
+            self.id = event_id(self.ts, self.route, self.event, self.model)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -92,6 +117,8 @@ class HistoryEvent:
             "event": self.event,
             "model": self.model,
             "detail": self.detail,
+            "id": self.id,
+            "window": self.window,
         }
 
     @classmethod
@@ -102,4 +129,6 @@ class HistoryEvent:
             event=str(data.get("event", "")),
             model=str(data.get("model", "")),
             detail=str(data.get("detail", "")),
+            id=str(data.get("id", "")),  # leeg → __post_init__ vult 'm (v1-compat)
+            window=str(data.get("window", "")),
         )
