@@ -248,11 +248,8 @@ class LifespanTable(DataTable):
         for r in rows:
             r.route_api = r.route_first.get("api", "")[:19]
             r.route_oidc = r.route_first.get("oidc", "")[:19]
-            r.flapping_text = "ja" if r.flapping else ""
         objects = [RowObject(r) for r in rows]
         self.store.splice(0, self.store.get_n_items(), objects)
-
-    _flap_attr = "flapping_text"
 
     def _cell_text(self, row, title: str) -> str:
         if title == "Flapping":

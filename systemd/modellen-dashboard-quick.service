@@ -3,4 +3,4 @@ Description=Modellen-dashboard quick poll (alleen /v1/models api+oidc, elke 30 s
 
 [Service]
 Type=oneshot
-ExecStart=%h/projects/modellen-dashboard/bin/modellen-dashboard-collect --quick
+ExecStart=@REPO@/bin/modellen-dashboard-collect --quick

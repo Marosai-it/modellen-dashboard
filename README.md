@@ -27,12 +27,12 @@ bin/modellen-dashboard            # GTK4 UI
 ./install.sh
 ```
 
-Generates the `.desktop` from `modellen-dashboard.desktop.in` (with your `$HOME`), sets the GNOME trust flag and runs `update-desktop-database`. Then pin the app once in your dock.
+Generates the `.desktop` and systemd user units with the actual checkout path, sets the GNOME trust flag and runs `update-desktop-database`. Then pin the app once in your dock.
 
 ## Periodic updates (systemd user timers)
 
 ```bash
-cp systemd/modellen-dashboard-*.service systemd/modellen-dashboard-*.timer ~/.config/systemd/user/
+./install.sh  # ook nodig na een verplaatsing van de repo
 systemctl --user daemon-reload
 systemctl --user enable --now modellen-dashboard-collect.timer   # every 5 min: full collect
 systemctl --user enable --now modellen-dashboard-quick.timer      # every 30 s: quick poll

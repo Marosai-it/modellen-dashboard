@@ -1,7 +1,7 @@
 [Desktop Entry]
 Name=Modellen-dashboard
 Comment=Overzicht van Mistral-modellen per route (catalogus/API/OIDC) met prijzen en history
-Exec=@HOME@/projects/modellen-dashboard/bin/modellen-dashboard
+Exec=@REPO@/bin/modellen-dashboard
 Terminal=false
 Type=Application
 Categories=Utility;Development;

@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.7 Installatie en cleanup (review 13, 17, 18)** — ✅ 2026-12-20: `install.sh` genereert desktop én systemd user units met het werkelijke repo-pad; README volgt die flow; updater-tests vergelijken exacte HEADs voor fast-forward en divergentie; ongebruikte watch-state/flapping-code verwijderd; 73 tests + install-smoke groen.
+
 - [x] **WO-6.6 UI en processen (review 6-app, 11, 12, 16-log)** — ✅ 2026-12-20: geschiedenis tab krijgt volledige history; `CollectorMonitor` reloadt op process-exit en toont fouten; `--refresh` wacht en propageert exitcodes; git pull draait buiten de GTK-thread; collector.log wordt per run afgekapt op 0600 in een 0700-dir; 71 tests + GTK history-smoke groen.
 
 - [x] **WO-6.5 Prijzen en events (review 7, 14, 15)** — ✅ 2026-12-20: prijsdiff negeert `updated`/`source`; parser en UI behouden EUR (en weigeren gemengde valuta in één rij); inbox sorteert op geparste tijd newest-first met strikte tests; 65 tests groen.

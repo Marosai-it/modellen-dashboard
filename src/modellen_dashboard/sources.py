@@ -15,7 +15,6 @@ from pathlib import Path
 from typing import Any
 
 CATALOG_CACHE = Path.home() / ".vibe" / "model_catalog_cache.json"
-MODEL_WATCH_STATE = Path.home() / ".local" / "state" / "mistral-model-watch" / "models.json"
 
 API_ORIGIN = "api.mistral.ai"
 
@@ -133,17 +132,3 @@ def oidc_models() -> tuple[list[str], str]:
         return route.catalog("oidc"), ""
     except Exception as exc:
         return [], f"{type(exc).__name__}: {exc}"
-
-
-def watch_state(path: Path = MODEL_WATCH_STATE) -> dict[str, list[str]]:
-    """Bestaande watch-state (mistral-model-watch): {route: [model ids]} of leeg."""
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        routes = raw.get("routes", {})
-        return {
-            str(route): sorted(str(m) for m in blob.get("models", []))
-            for route, blob in routes.items()
-            if isinstance(blob, dict)
-        }
-    except (OSError, ValueError):
-        return {}
