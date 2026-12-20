@@ -28,3 +28,5 @@ Ideeën, nog niet gepland. Prioriteit P0 (risico/nu) → P4 (nice-to-have).
 - P4 — **Notificatie bij nieuwe alias** (notify-send), zelfde als mistral-model-watch doet — of integreer die state als extra bron.
 - P4 — **Dark/light** automatisch via Adw style manager (nu: volg systeem, default).
 - P3 — **Vergelijking**: twee modellen side-by-side (ctx, prijs, capabilities, reasoning levels).
+
+- P4 — **Events-titel shows '(van 50)'**: dat is de limit, niet het aantal events; evt. titel alleen 'N ongelezen' tonen of limit Instelbaar maken (30/50/100/alles).

@@ -23,7 +23,9 @@ Last updated: 2026-12-20
 
 ## Slotblok (einde sessie)
 
-- Datum: 2026-12-20
-- Waar gebleven: fase 1+2 code done en werkend (collector live gedraaid, `zai-glm-5-4` als nieuwe alias gedetecteerd); fase 3 alleen bestanden, nog niet geïnstalleerd.
-- Volgende: op de desktop UI visueel checken, timers enablen, prijs-refresh testen.
-- Blokkades: geen (GUI niet testbaar in headless sessie — zie sessielog).
+- Datum: 2026-12-20 (einde sessie ~14:20)
+- Waar gebleven: v0.1.6+ live op GitHub (main, CI groen). Alle WOs t/m WO-5.1 + inbox/history + bugfixes (lokale tijd, quick-poll carryover, launcher-crash) done.
+- Bekend/volgende: 'Laatste events' titel toont nog "(van 50)" = de limit — evt. alleen ongelezen-teller tonen of limit verhogen (BACKLOG P4).
+- OIDC-route: token was verlopen (reauthentication_required) — na `vibe` opnieuw inloggen werkt 'ie weer.
+- Volgende sessie: visuele check inbox/geschiedenis-tab; dan BACKLOG: budget-tile (P2), speedcheck (P2), prijs-geschiedenis (P3), timeline (P3).
+- Blokkades: geen.
