@@ -61,14 +61,11 @@ Vraag van de mens: modellen-dashboard in een publieke GitHub-repo — handig? Wa
 - [x] 5. README EN quickstart + privacy-paragraaf; docs NL gehouden
 - [x] 6. LICENSE (MIT) + SECURITY.md + CONTRIBUTING.md + issue template
 - [x] 7. Schone history: orphan branch `publish` met 1 commit
-- [~] 8. Repo aanmaken (public) + push — de GitHub App-connector mag geen repos aanmaken (403), dus dit doe je zelf:
+- [x] 8. Repo aanmaken (public) + push — GEWEEST: publish-branch pushen. NIEUW (2026-12-20, mens): pushen we Gewoon `main` normaal.
 
-```bash
-# 1. Maak op github.com/Marosai-it een lege PUBLIC repo 'modellen-dashboard' (Add README UIT)
-# 2. Lokaal:
-cd ~/projects/modellen-dashboard
-git remote add origin https://github.com/Marosai-it/modellen-dashboard.git
-git push -u origin publish:main   # schone history (1 commit) als main
-```
+## Push-workflow (besloten 2026-12-20)
 
-Daarna: description/topics (mistral, gtk4, dashboard), Settings → Actions aan (CI draait).
+- **Lokaal**: commit per change op `main` (mag vaker — staat alleen lokaal).
+- **Publiceren**: één keer per work order / sessie: `git push origin main` (fast-forward, géén force-push).
+- De `publish`-branch (squash) is niet meer nodig; remote main = lokale main (gesynct 2026-12-20, commit 2b61d68).
+- CI draait per push (pytest + secret-scan, ~20 s) — goedkoop, dus prima.
