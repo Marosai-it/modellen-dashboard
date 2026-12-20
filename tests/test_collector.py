@@ -2,10 +2,14 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from modellen_dashboard import collector, sources
 from modellen_dashboard.history import load_history, load_latest
+from modellen_dashboard.model import Snapshot
 
 
 def _fake_catalog() -> tuple[dict, str]:
@@ -189,6 +193,39 @@ def test_failed_route_preserves_models_and_catalog_metadata(tmp_path: Path, monk
     assert info.catalog == first.models["mistral-large-4-0"].catalog
     assert snap.routes_ok["catalog"] is False
     assert not any(e.event == "model_removed" for e in events)
+
+
+def test_collect_lock_serializes_writers(tmp_path: Path, monkeypatch):
+    active = 0
+    max_active = 0
+    guard = threading.Lock()
+
+    def fake_collect(*_args):
+        nonlocal active, max_active
+        with guard:
+            active += 1
+            max_active = max(max_active, active)
+        time.sleep(0.05)
+        with guard:
+            active -= 1
+        return Snapshot(ts="t", models={}), []
+
+    monkeypatch.setattr(collector, "_collect_unlocked", fake_collect)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(lambda _: collector.collect(tmp_path), range(2)))
+    assert max_active == 1
+    assert (tmp_path / ".collect.lock").stat().st_mode & 0o777 == 0o600
+
+
+def test_concurrent_collects_preserve_both_route_events(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(sources, "api_models", lambda: (["a"], ""))
+    monkeypatch.setattr(sources, "oidc_models", lambda: (["b"], ""))
+    collector.collect(tmp_path, routes=(), prices_path=None, now="2026-01-01T00:00:00+00:00")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(lambda route: collector.collect(tmp_path, routes=(route,), prices_path=None), ("api", "oidc")))
+    events = load_history(tmp_path / "history.json")
+    assert {(e.route, e.model) for e in events if e.event == "model_new"} == {("api", "a"), ("oidc", "b")}
+    assert set(load_latest(tmp_path).models) == {"a", "b"}
 
 
 def test_main_total_route_failure_exits_1_but_partial_failure_exits_0(tmp_path: Path, monkeypatch, capsys):

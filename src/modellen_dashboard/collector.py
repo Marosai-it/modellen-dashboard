@@ -14,14 +14,16 @@ exit 1 bij totale failure. Print een JSON-summary op stdout. Logt NOOIT credenti
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
+import os
 import sys
-from datetime import datetime, timezone
+from contextlib import contextmanager
 from pathlib import Path
 
 from . import prices as prices_mod
 from . import sources
-from .history import append_events, diff, load_latest, save_snapshot
+from .history import append_events, diff, ensure_private_dir, load_latest, save_snapshot
 from .model import HistoryEvent, ModelInfo, Snapshot
 
 DEFAULT_STATE_DIR = Path.home() / ".local" / "state" / "modellen-dashboard"
@@ -38,6 +40,20 @@ def _heartbeat_due(state_dir: Path, ts: str) -> bool:
         return True
 
 
+@contextmanager
+def _collect_lock(state_dir: Path):
+    ensure_private_dir(state_dir)
+    lock_path = state_dir / ".collect.lock"
+    fd = os.open(lock_path, os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        os.chmod(lock_path, 0o600)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+        os.close(fd)
+
+
 def collect(
     state_dir: Path,
     routes: tuple[str, ...] = sources.ROUTES,
@@ -46,6 +62,17 @@ def collect(
     now: str | None = None,
 ) -> tuple[Snapshot, list[HistoryEvent]]:
     """Bouw een Snapshot uit de gevraagde routes + prijzen; schrijf state weg."""
+    with _collect_lock(state_dir):
+        return _collect_unlocked(state_dir, routes, prices_path, refresh_prices, now)
+
+
+def _collect_unlocked(
+    state_dir: Path,
+    routes: tuple[str, ...],
+    prices_path: Path | None,
+    refresh_prices: bool,
+    now: str | None,
+) -> tuple[Snapshot, list[HistoryEvent]]:
     ts = now or prices_mod.now_iso()
     catalog, catalog_error = sources.catalog_entries() if "catalog" in routes else ({}, "")
     route_models: dict[str, tuple[list[str], str]] = {}

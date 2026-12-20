@@ -4,6 +4,8 @@ Last updated: 2026-12-20
 
 ## Actieve work orders
 
+- [x] **WO-6.4 Collector-locking (review 4)** — ✅ 2026-12-20: volledige collect geserialiseerd met `flock` op `.collect.lock` (0600), inclusief timestamp/fetch/diff/writes; deterministische lock-test en echte twee-route concurrency-test groen; 61 tests totaal.
+
 - [x] **WO-6.3 State-robustheid (review 6, 8, 9, 16-snapshots)** — ✅ 2026-12-20: JSON-vormen gevalideerd voor snapshots/history/read-state/catalogus; `load_previous()` vergelijkt geparste timestamps en werkt met change-only latest; state 0700/0600 geforceerd; snapshots geroteerd op 500; 59 tests groen.
 
 - [x] **WO-6.2 Collector-correctheid (review 3, 5, 10)** — ✅ 2026-12-20: succesvolle routes zijn autoritatief per route; mislukte/niet-gevraagde routes en catalogusmetadata blijven behouden bij outage; totale route-failure geeft exit 1, partielle failure exit 0; 54 tests groen.
