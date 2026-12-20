@@ -115,6 +115,26 @@ def recent_events(state_dir: Path, limit: int = 50) -> list[HistoryEvent]:
     return load_history(state_dir / "history.json")[-limit:][::-1]
 
 
+def fmt_event(event: HistoryEvent) -> str:
+    """Leesbare event-regel; price_changed-detail (JSON) wordt mooi geformatteerd."""
+    import json as _json
+
+    detail = event.detail
+    if event.event == "price_changed":
+        try:
+            parsed = _json.loads(detail)
+            old, new = parsed.get("old") or {}, parsed.get("new") or {}
+            parts = []
+            for field, label in (("input", "in"), ("output", "uit"), ("cached_input", "cache")):
+                o, n = old.get(field), new.get(field)
+                if o != n:
+                    parts.append(f"{label}: ${o} → ${n}")
+            detail = ", ".join(parts) if parts else "prijs"
+        except ValueError:
+            pass
+    return f"{event.ts[:19]}  [{event.route}] {event.event}  {event.model}  {detail}".rstrip()
+
+
 def dump_text(
     snapshot: Snapshot,
     history: list[HistoryEvent],

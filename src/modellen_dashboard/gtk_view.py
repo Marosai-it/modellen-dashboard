@@ -16,7 +16,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GObject, Gtk, Pango  # noqa: E402
 
 from .model import HistoryEvent  # noqa: E402
-from .view import CAP_KEYS, Row, row_matches  # noqa: E402
+from .view import CAP_KEYS, Row, fmt_event, row_matches  # noqa: E402
 
 CAP_LABELS = [("vision", "vision"), ("tools", "tools"), ("reasoning", "reasoning"), ("zonder catalogus", "zonder catalogus")]
 
@@ -270,9 +270,7 @@ def build_events_expander(
     read_ids = read_ids or set()
     shown = events[:limit]
     unread = sum(1 for e in shown if e.id not in read_ids)
-    title = f"Laatste events ({len(events)})"
-    if unread:
-        title += f" — {unread} ongelezen"
+    title = f"Laatste events — {unread} ongelezen (van {len(events)})" if unread else f"Laatste events ({len(events)}, alles gelezen)"
     expander = Adw.ExpanderRow(title=title)
     expander.set_expanded(unread > 0)
 
@@ -286,32 +284,49 @@ def build_events_expander(
     box.append(header)
 
     current_read = set(read_ids)
+    row_widgets: list[tuple[Gtk.CheckButton, Gtk.Label, str]] = []  # (check, label, event_id)
 
-    def emit(rebuild: bool = False):
-        if on_change:
-            on_change(set(current_read), rebuild=rebuild)
+    def _set_title():
         n = sum(1 for e in shown if e.id not in current_read)
-        expander.set_title(f"Laatste events ({len(events)})" + (f" — {n} ongelezen" if n else ""))
+        expander.set_title(
+            f"Laatste events — {n} ongelezen (van {len(events)})" if n else f"Laatste events ({len(events)}, alles gelezen)"
+        )
+
+    def emit():
+        if on_change:
+            on_change(set(current_read))  # in-place: géén rebuild, scherm blijft staan
+        _set_title()
+
+    def _apply_row(check, label, event_id):
+        is_read = event_id in current_read
+        check.set_active(is_read)
+        if is_read:
+            label.add_css_class("dim-label")
+        else:
+            label.remove_css_class("dim-label")
 
     def on_toggle(btn, event_id, label):
         if btn.get_active():
             current_read.add(event_id)
-            label.add_css_class("dim-label")
         else:
             current_read.discard(event_id)
-            label.remove_css_class("dim-label")
+        _apply_row(btn, label, event_id)
         emit()
 
     def on_mark_all(*_):
         current_read.update(e.id for e in shown)
-        emit(rebuild=True)
+        for check, label, event_id in row_widgets:
+            _apply_row(check, label, event_id)
+        emit()
 
     def on_select_all(btn, *_):
         if btn.get_active():
             current_read.update(e.id for e in shown)
         else:
             current_read.difference_update(e.id for e in shown)
-        emit(rebuild=True)
+        for check, label, event_id in row_widgets:
+            _apply_row(check, label, event_id)
+        emit()
 
     mark_btn.connect("clicked", on_mark_all)
     select_all.connect("toggled", on_select_all)
@@ -321,8 +336,7 @@ def build_events_expander(
         is_read = event.id in current_read
         check = Gtk.CheckButton()
         check.set_active(is_read)
-        text = f"{event.ts[:19]}  [{event.route}] {event.event}  {event.model} {event.detail}".rstrip()
-        label = Gtk.Label.new(text)
+        label = Gtk.Label.new(fmt_event(event))
         label.set_xalign(0)
         label.set_hexpand(True)
         label.set_ellipsize(Pango.EllipsizeMode.END)
@@ -332,6 +346,7 @@ def build_events_expander(
         if is_read:
             label.add_css_class("dim-label")
         check.connect("toggled", on_toggle, event.id, label)
+        row_widgets.append((check, label, event.id))
         row.append(check)
         row.append(label)
         box.append(row)

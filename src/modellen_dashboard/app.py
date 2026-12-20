@@ -132,7 +132,8 @@ def main(argv: list[str] | None = None) -> int:
             win.present()
 
         def _on_events_change(self, new_read: set[str], rebuild: bool = False):
-            """Read-state wegschrijven (prune gebeurt in load_read); bij rebuild de expander verversen."""
+            """Read-state wegschrijven (prune gebeurt in load_read). De expander update zichzelf in-place;
+            alleen bij rebuild=True (auto-refresh) herbouwen we 'm."""
             history = load_history(self.state_dir / "history.json")
             mark_read(self.state_dir / "read.json", history, new_read)
             if rebuild:
@@ -148,10 +149,14 @@ def main(argv: list[str] | None = None) -> int:
                 self.tables[route].set_rows(build_rows(snapshot, history, route=route, previous=previous))
             # Lebensdauer-tab uit history + latest
             self.lifespan_table.set_rows(compute_lifespans(history, snapshot))
-            # events-expander vervangen door een verse, met read-state (gepruned tegen history)
+            # events-expander vervangen door een verse, met read-state (gepruned tegen history);
+            # open/dicht-status van de expander behouden (anders klapt 'ie dicht bij elke refresh)
+            was_expanded = self.events_expander.get_expanded()
             read_ids = load_read(self.state_dir / "read.json", {e.id for e in history})
+            unread = sum(1 for e in events if e.id not in read_ids)
             self.content.remove(self.events_expander)
             self.events_expander = build_events_expander(events, read_ids, self._on_events_change)
+            self.events_expander.set_expanded(was_expanded or unread > 0)
             self.content.prepend(self.events_expander)
             self.status_label.set_text(
                 f"snapshot {snapshot.ts[:19]} — {len(snapshot.models)} modellen — routes: {snapshot.routes_ok}"

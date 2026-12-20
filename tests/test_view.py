@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from modellen_dashboard.model import HistoryEvent, ModelInfo, Snapshot
-from modellen_dashboard.view import build_rows, dump_text
+from modellen_dashboard.view import build_rows, dump_text, fmt_event
 
 
 def _snapshot() -> Snapshot:
@@ -92,3 +92,18 @@ def test_build_rows_marks_removed_from_previous():
     assert removed[0].is_new is False
     # removed-rijen sorteren áchteraan
     assert rows[-1].removed is True
+
+
+def test_fmt_event_price_changed_is_leesbaar():
+    import json
+    from modellen_dashboard.model import HistoryEvent
+    ev = HistoryEvent(ts="2026-12-20T13:49:00+01:00", route="prices", event="price_changed", model="m",
+                      detail=json.dumps({"old": {"input": 0.7}, "new": {"input": 0.5}}))
+    text = fmt_event(ev)
+    assert "$0.7 → $0.5" in text and "{" not in text
+
+
+def test_fmt_event_normaal():
+    from modellen_dashboard.model import HistoryEvent
+    ev = HistoryEvent(ts="2026-12-20T13:49:00+01:00", route="api", event="model_new", model="x-1")
+    assert "model_new" in fmt_event(ev) and "x-1" in fmt_event(ev)

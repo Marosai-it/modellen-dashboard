@@ -6,7 +6,7 @@ krijgt appearances>=1, removals>=1; flapping = vaker dan eens verschenen.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 
 from .model import HistoryEvent, Snapshot
 
@@ -69,6 +69,11 @@ def compute_lifespans(history: list[HistoryEvent], latest: Snapshot | None) -> l
         if latest is not None:
             row.status = "actief" if row.model in latest.models else "verdwenen"
     # flapping eerst, dan verdwenen, daarbinnen recentste event eerst (stabiele sort)
-    result = sorted(rows.values(), key=lambda r: r.last_seen, reverse=True)
+    # sorteer op geparsede ts (string-compare breekt bij tz-wissel UTC→lokaal)
+    def _ts_key(row: LifespanRow):
+        parsed = _parse_ts(row.last_seen)
+        return (parsed or datetime.min.replace(tzinfo=timezone.utc), row.last_seen)
+
+    result = sorted(rows.values(), key=_ts_key, reverse=True)
     result.sort(key=lambda r: (not r.flapping, r.status != "verdwenen"))
     return result
