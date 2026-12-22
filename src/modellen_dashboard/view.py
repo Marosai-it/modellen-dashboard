@@ -186,6 +186,7 @@ class LatencySampleDetail:
     error: str | None
     metrics: list[LatencyMetricDetail]
     tokens: str
+    provenance: str
 
 
 @dataclass
@@ -885,25 +886,45 @@ def _bounded_latency_text(text: str) -> str:
     return text if len(text) <= LATENCY_LABEL_LIMIT else text[: LATENCY_LABEL_LIMIT - 1] + "…"
 
 
-def _format_latency_decimal(value: Decimal) -> str:
+def _latency_mantissa(digits) -> str:
+    mantissa = str(digits[0])
+    rest = "".join(str(digit) for digit in digits[1:]).rstrip("0")
+    return mantissa + (f".{rest}" if rest else "")
+
+
+def _fixed_latency_length(parts) -> int:
+    digits_length = len(parts.digits)
+    exponent = parts.exponent
+    if exponent >= 0:
+        return parts.sign + digits_length + exponent
+    point = digits_length + exponent
+    if point > 0:
+        return parts.sign + digits_length + 1
+    return parts.sign + 2 - exponent
+
+
+def _format_latency_decimal(value: Decimal, prefix: str = "") -> str:
     parts = value.as_tuple()
     digits = parts.digits
     if not any(digits):
-        return "0"
+        return prefix + "0"
+    if _fixed_latency_length(parts) + len(prefix) <= LATENCY_LABEL_LIMIT:
+        return _bounded_latency_text(prefix + format(value, "f"))
     adjusted = value.adjusted()
-    if len(digits) <= 24 and -24 <= adjusted <= 24:
-        return _bounded_latency_text(format(value, "f"))
-    significant = digits[:6]
-    mantissa = str(significant[0])
-    rest = "".join(str(digit) for digit in significant[1:]).rstrip("0")
-    if rest:
-        mantissa += f".{rest}"
-    if parts.sign:
-        mantissa = f"-{mantissa}"
-    text = f"{mantissa}e{adjusted}"
-    if len(digits) > 6:
-        text += "…"
-    return _bounded_latency_text(text)
+    end = len(digits)
+    while end > 1 and digits[end - 1] == 0:
+        end -= 1
+    exponent = f"e{adjusted}"
+    sign = "-" if parts.sign else ""
+    exact_length = len(prefix) + len(sign) + end + (1 if end > 1 else 0) + len(exponent)
+    if exact_length <= LATENCY_LABEL_LIMIT:
+        return f"{prefix}{sign}{_latency_mantissa(digits[:end])}{exponent}"
+    budget = LATENCY_LABEL_LIMIT - len(prefix) - len(sign) - len(exponent) - 1
+    if budget < 1:
+        return _bounded_latency_text(f"{prefix}{sign}…{exponent}")
+    digit_count = min(end, max(1, budget - 1))
+    mantissa = _latency_mantissa(digits[:digit_count])
+    return f"{prefix}{sign}{mantissa}…{exponent}"
 
 
 def _latency_metric(label: str, median: LatencyMedian) -> LatencyMetricDetail:
@@ -934,23 +955,26 @@ def _latency_group_detail(group: LatencyGroup) -> LatencyGroupDetail:
 
 
 def _latency_sample_detail(sample: LatencyMeasurement) -> LatencySampleDetail:
-    estimated = sample.tokens_estimated is not False
+    if sample.tokens_estimated is True:
+        marker, provenance = "~", "geschat"
+    elif sample.tokens_estimated is None:
+        marker, provenance = "?", "onbekend"
+    else:
+        marker, provenance = "", "exact"
     metrics = []
     if sample.status == "ok":
         values = (
-            ("TTFT (s)", sample.ttft_s, False),
-            ("Eerste output (s)", sample.first_output_s, False),
-            ("Totaal (s)", sample.total_s, False),
-            ("Tokens/s", sample.tokens_per_s, estimated),
+            ("TTFT (s)", sample.ttft_s, ""),
+            ("Eerste output (s)", sample.first_output_s, ""),
+            ("Totaal (s)", sample.total_s, ""),
+            ("Tokens/s", sample.tokens_per_s, marker),
         )
-        for label, value, mark_estimated in values:
-            display = _format_latency_decimal(value) if value is not None else "Niet bekend"
-            if mark_estimated and value is not None:
-                display = _bounded_latency_text(f"~{display}")
+        for label, value, value_marker in values:
+            display = _format_latency_decimal(value, value_marker) if value is not None else "Niet bekend"
             metrics.append(LatencyMetricDetail(label, display, None))
     tokens = "Niet bekend"
     if sample.tokens is not None:
-        tokens = _bounded_latency_text(f"{'~' if estimated else ''}{sample.tokens}")
+        tokens = _bounded_latency_text(f"{marker}{sample.tokens}")
     return LatencySampleDetail(
         sample.measured_at,
         sample.route,
@@ -961,6 +985,7 @@ def _latency_sample_detail(sample: LatencyMeasurement) -> LatencySampleDetail:
         sample.error,
         metrics,
         tokens,
+        provenance,
     )
 
 
@@ -1005,6 +1030,7 @@ def _dump_latency_sample(sample: LatencySampleDetail, heading: str) -> list[str]
     for metric in sample.metrics:
         lines.append(f"    {metric.label}: {metric.display}")
     lines.append(f"    Tokens: {sample.tokens}")
+    lines.append(f"    Provenance: {sample.provenance}")
     return lines
 
 

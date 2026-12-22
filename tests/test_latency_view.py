@@ -157,10 +157,12 @@ def test_groups_unaggregated_and_errors_are_all_visible():
 
     sample = detail.samples[0]
     assert sample.model_version is None
+    assert sample.provenance == "geschat"
     assert sample.tokens == "~50"
     sample_metrics = {metric.label: metric for metric in sample.metrics}
     assert sample_metrics["Tokens/s"].display == "~2.5"
     assert detail.errors[0].error == "timeout"
+    assert detail.errors[0].provenance == "onbekend"
 
     text = _text(detail)
     assert "Groep api/standard/p/v" in text
@@ -168,7 +170,34 @@ def test_groups_unaggregated_and_errors_are_all_visible():
     assert "~50" in text
     assert "~2.5" in text
     assert "timeout" in text
+    assert "Provenance: onbekend" in text
+    assert "Provenance: geschat" in text
     assert "other" not in text
+
+
+def test_token_provenance_markers():
+    exact = _measurement(model_version=None, tokens_estimated=False)
+    unknown = _measurement(
+        model_version=None,
+        measured_at=T2,
+        run_index=1,
+        tokens=50,
+        tokens_per_s=Decimal("2.5"),
+        tokens_estimated=None,
+    )
+    detail = build_latency_detail(_import(exact, unknown), "m", NOW)
+    assert [sample.provenance for sample in detail.samples] == ["exact", "onbekend"]
+    assert detail.samples[0].tokens == "100"
+    assert detail.samples[1].tokens == "?50"
+    exact_metrics = {metric.label: metric for metric in detail.samples[0].metrics}
+    unknown_metrics = {metric.label: metric for metric in detail.samples[1].metrics}
+    assert exact_metrics["Tokens/s"].display == "10"
+    assert unknown_metrics["Tokens/s"].display == "?2.5"
+    text = _text(detail)
+    assert "Provenance: exact" in text
+    assert "Provenance: onbekend" in text
+    assert "?50" in text
+    assert "?2.5" in text
 
 
 def test_precision_limit_is_explicit():
@@ -230,21 +259,37 @@ def test_decimal_labels_are_bounded():
     long_fixed = Decimal((0, tuple(int(digit) for digit in "123456789012345678901234"), -47))
     for value in (huge_coefficient, Decimal("1e999999999"), long_fixed):
         assert len(_format_latency_decimal(value)) <= 40
-    assert _format_latency_decimal(huge_coefficient).endswith("…")
-    assert _format_latency_decimal(long_fixed).endswith("…")
+    huge_text = _format_latency_decimal(huge_coefficient)
+    mantissa, exponent = huge_text.rsplit("e", 1)
+    assert "…" in mantissa
+    assert exponent == "99999"
+    long_text = _format_latency_decimal(long_fixed)
+    assert long_text == "1.23456789012345678901234e-24"
+    assert Decimal(long_text) == long_fixed
+    assert _format_latency_decimal(Decimal("1.234567e999999999")) == "1.234567e999999999"
+    assert _format_latency_decimal(Decimal("1.000001e999999999")) == "1.000001e999999999"
+    assert _format_latency_decimal(Decimal("1.230000e999999999")) == "1.23e999999999"
 
 
-def test_estimated_marker_stays_within_label_limit():
-    long_fixed = Decimal((0, tuple(int(digit) for digit in "123456789012345678901234"), -47))
-    assert len(_format_latency_decimal(long_fixed)) == 40
+@pytest.mark.parametrize(("marker", "estimated", "provenance"), [("~", True, "geschat"), ("?", None, "onbekend")])
+def test_estimated_marker_stays_within_label_limit(marker, estimated, provenance):
+    boundary = Decimal("1.2345678901234567890123456789e999999999")
+    base = _format_latency_decimal(boundary)
+    assert base == "1.2345678901234567890123456789e999999999"
+    assert len(base) == 40
     detail = build_latency_detail(
-        _import(_measurement(model_version=None, tokens_per_s=long_fixed, tokens_estimated=True)),
+        _import(_measurement(model_version=None, tokens_per_s=boundary, tokens_estimated=estimated)),
         "m",
         NOW,
     )
-    metric = next(metric for metric in detail.samples[0].metrics if metric.label == "Tokens/s")
-    assert metric.display.startswith("~")
+    sample = detail.samples[0]
+    assert sample.provenance == provenance
+    metric = next(metric for metric in sample.metrics if metric.label == "Tokens/s")
+    assert metric.display.startswith(marker)
     assert len(metric.display) <= 40
+    mantissa, exponent = metric.display.rsplit("e", 1)
+    assert "…" in mantissa
+    assert exponent == "999999999"
 
 
 def test_model_detail_latency_is_optional():
