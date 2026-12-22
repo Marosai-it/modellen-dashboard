@@ -1,6 +1,6 @@
 # ARCHITECTURE — modellen-dashboard
 
-Last updated: 2026-12-20
+Last updated: 2026-12-22
 
 ## Componenten
 
@@ -15,6 +15,7 @@ src/modellen_dashboard/
 ├── model.py                    datamodel: ModelInfo, Snapshot, HistoryEvent (schema v3)
 ├── readstate.py                geleerde event-ID's en prune (read.json)
 ├── lifespan.py                 levensduur en flapping per alias
+├── latency.py                  read-only validatie van latency-imports; nog niet aan de UI gekoppeld
 ├── view.py                     pure presentatie: rijen, summaries, details en prijsreeksen
 ├── detail_view.py              GTK modeldetail-dialoog en prijs-stapgrafiek
 ├── settings.py                 private, niet-geheime UI-voorkeuren (thema)
@@ -64,6 +65,7 @@ UI (system python3, GTK4)
 - `history-archive.jsonl` — geroteerde events (append-only archief)
 - `read.json` — geleerde event-ID's, gepruned tegen actuele history-ID's
 - `settings.json` — niet-geheime UI-voorkeur voor thema (versie 1: `system`, `light` of `dark`)
+- `latency.json` — gereserveerd contract voor gesanitiseerde handmatige latency-imports (versie 1); producer en UI-koppeling zijn nog open
 - `collector.log` — alleen de laatste collectorrun (0600)
 - `.collect.lock` — serialisatie van de collector (0600)
 
@@ -73,6 +75,7 @@ State-directories worden geforceerd op mode 0700 en state-bestanden op 0600. `lo
 
 - `settings.py`: `load_theme(path) -> str` leest alleen versie 1 met `system`, `light` of `dark`; een ontbrekende of corrupte file geeft `system` zonder te schrijven. `save_theme(path, theme)` weigert andere waarden en schrijft via een tijdelijk bestand in dezelfde map, `fsync`, mode 0600 en atomische `os.replace()`; de state-dir wordt 0700 en een mislukte replace behoudt de oude file. Onbekende JSON-velden worden niet overgenomen.
 - `readstate.py`: read-state in state-dir/read.json (prune bij load tegen history-IDs); `mark_read(path, events, ids|None=all)`; `inbox()` sorteert ongelezen events newest-first op geparste timestamp voor directe aanroepers. De UI gebruikt `filter_unread()` op de al gesorteerde `event_slices()`-lijst, zodat er niet tweemaal wordt gesorteerd. Als minstens één timestamp onparseerbaar is, gebruiken inbox en geschiedenis omgekeerde bestandsvolgorde als expliciete legacy-fallback.
+- `latency.py` (WO-6.34, nog niet aan de app gekoppeld): `load_latency(path) -> LatencyImport` leest alleen het meegegeven JSON-pad en schrijft nooit. `status` is `ok`, `missing` of `invalid`; alleen `invalid` heeft de vaste error `invalid_state`. Topniveau vereist versie exact integer 1, een geldige ISO-`imported_at` via `parse_ts()` (naive timestamps worden als UTC gelezen) en een `measurements`-lijst. Onbekende velden worden genegeerd; één misvormd bekend veld maakt de hele import `invalid` zonder raw JSON of exceptiondetails in het resultaat. Metingen worden naar `LatencyMeasurement` gewhitelist met verplichte model/route/measured_at/metric_scope/protocol_id/status, route alleen `api`/`oidc`, en optionele model_version, run-context, tokens en tokens_estimated; run_index≥0, runs≥1, max_tokens≥1 en tokens≥0. Metriekwaarden zijn decimale strings of null en moeten eindig en niet-negatief zijn; integers en bools worden strikt op type gevalideerd. Er is geen aanvullende magnitude- of veldlengtelimiet. Bij error zijn `ttft_s`/`first_output_s`/`total_s`/`tokens_per_s` verplicht null; tokens en tokens_estimated blijven optionele context. Error-metingen gebruiken alleen `timeout`, `network`, `invalid_response`, `credential_unavailable` of `unavailable`. De loader handhaaft geen bestandsrechten; 0700/0600 en atomic writes zijn producer-scope. Aggregatie, producer en UI zijn afzonderlijke work orders.
 - `app.py`: `run_collector()` geeft een `Popen` of `None`; `CollectorMonitor` voorkomt dubbele start en `start_monitored_collector()` meldt een terminale status vóór een nieuwe run. `StatusBoard` houdt `snapshot_missing`, `collector_state`, `collector_exit_code`, `update_message` en `update_state` gestructureerd bij; `operation_banner_model()` levert berichten plus expliciete busy/error-vlaggen. Een eerdere collectorfout blijft tijdens een retry zichtbaar, maar een ontbrekende collector onderdrukt de oude exitcopy. De GUI opent zonder snapshot met een lege staat; `--dump` geeft dan exit 1. `STACK_VIEWS` begint met `all` (Alle routes), dat in de CLI en `build_rows()` naar `route=None` mapt. Update vraagt bevestiging via `AlertDialog` met een `MessageDialog`-fallback en start niet naast een collector. De GUI laadt `settings.json` en past Systeem/Licht/Donker vóór de eerste `present()` toe via de gedeelde `Adw.StyleManager` (`DEFAULT`/`FORCE_LIGHT`/`FORCE_DARK`). **Instellingen** staat via `pack_start()` links in de header; Update en Verversen blijven rechts. De gemeenschappelijke outer is de thema-root voor `notify::dark`; dezelfde signaalstroom werkt hoofdvenster, detail-dialoog en chart bij. Een save-fout toont een vaste melding met **Opnieuw opslaan**, zonder exceptiontekst of paden. Heractivatie presenteert het bestaande venster in plaats van providers en timers te dupliceren. `collector.log` wordt per start afgekapt (0600).
 - `updater.py`: `update_repo()` kiest expliciet `origin` (of de eerste remote) en de huidige branch, zodat `git pull --ff-only` ook zonder upstream-config werkt. Een detached HEAD geeft een vaste veilige fout. Meldingen bevatten geen ruwe git-output, zodat remote-URLs, credentials en lokale paden niet in de UI terechtkomen.
 - `lifespan.py`: `compute_lifespans(history, latest) -> list[LifespanRow]` — per alias: status, first/last, appearances, removals, flapping (≥2 nieuw én ≥1 weg), duur, per-route first_seen. Tab 'Levensduur' in de UI.

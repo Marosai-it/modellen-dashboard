@@ -1,14 +1,16 @@
 # NEXT_SESSION — modellen-dashboard (working memory)
 
-Last updated: 2026-12-20
+Last updated: 2026-12-22
 
 > Repository-visibility: **private** sinds 2026-12-20. Oudere vermeldingen van een publieke repo zijn historisch; de strikte secret- en sharing-regels blijven bindend.
 
 ## Work orders
 
+- [ ] **WO-6.34 MD-002 publieke latency-loader** — 🟡 actief 2026-12-22, expliciet goedgekeurd door de gebruiker en na de diff-limiet afgebakend tot alleen de loader. Bouw een read-only `latency.py` voor gewhiteliste validatie van synthetische `latency.json`-state met expliciete missing/invalid-staten en vaste foutcodes. Geen aggregatie, producer, UI, netwerk, benchmarks, credentials, env-bestanden of state-writes. Aggregatie is verplaatst naar een voorgestelde WO-6.35 die afzonderlijke goedkeuring vereist. Acceptatie: gerichte en volledige tests groen, secret-scan schoon, onafhankelijke review en max circa 500 diffregels.
+
 - [x] **WO-6.33 Repository-visibility documentatie** — ✅ 2026-12-20: actuele docs markeren de repo private met behoud van alle strikte secret-, credential- en sharing-regels voor latere deling. Oudere publicatieanalyse en work-order-historie blijven historisch. Er is geen code- of credentialgedragswijziging. De exacte staged tree doorstond 200 tests en de secret-scan; onafhankelijke visibility-audit: **SHIP**. Visibility-commit `11a48c0` is gepusht en de gebruiker rapporteert Actions **Success** met een totale duur van **19 s**. MD-001 en MD-002 blijven open voor afzonderlijke implementatie.
 
-Na afronding van WO-6.33 is er geen actieve work order. Kies bij de volgende sessie een item uit `docs/BACKLOG.md`; MD-001 en MD-002 hebben geaccepteerde designs, maar implementatie vereist een nieuwe goedkeuring.
+WO-6.34 is actief voor alleen de loader. De aggregatie is als WO-6.35 voorgesteld maar niet actief zonder nieuwe goedkeuring. MD-001, de MD-002 producer en de MD-002 UI blijven eveneens open voor afzonderlijke expliciete goedkeuring.
 
 - [x] **WO-6.32 Latency-import design spike** — ✅ 2026-12-20: het design is geaccepteerd. MD-002 is publiek generiek en blijft open voor producer, loader en UI. Het lokale, gitignored ontwerp beschrijft een private producer die gesanitiseerde `latency.json` (0600) buiten de repo schrijft; de publieke loader leest en valideert alleen dat bestand en voert nooit een benchmark of private helper uit. Aggregatie is beperkt tot dezelfde combinatie van model, route, metric scope, protocol-ID en bekende aliasversie; timestamps en geschatte tokens blijven expliciet. Er is geen implementatiecode geschreven en geen env-bestand of live meting gelezen. De exacte staged tree doorstond 200 tests en de secret-scan. Feature-commit `1fa1fc0` is gepusht en Actions-run 50683782343 is groen.
 
