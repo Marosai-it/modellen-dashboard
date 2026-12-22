@@ -19,6 +19,7 @@ from .view import (  # noqa: E402
     _fmt_price,
     _format_timestamp,
     _point_kind_label,
+    dump_latency_detail,
     format_price_series_summary,
 )
 
@@ -197,6 +198,8 @@ class ModelDetailDialog(_DIALOG_BASE):
         self.on_close = on_close
         self._events_expanded = False
         self._points_expanded = False
+        self.latency_box = None
+        self.latency_expanders = []
         self._theme_handler = 0
         self.set_title(detail.name)
         if _HAS_ADW_DIALOG:
@@ -218,6 +221,8 @@ class ModelDetailDialog(_DIALOG_BASE):
         content.append(self._build_header())
         content.append(self._build_routes())
         content.append(self._build_overview())
+        if self.detail.latency is not None:
+            content.append(self._build_latency())
         content.append(self._build_price_history())
         content.append(self._build_events())
 
@@ -415,6 +420,63 @@ class ModelDetailDialog(_DIALOG_BASE):
                 self._kv(lifespan, f"Eerst op {route.label}", value)
         flow.append(lifespan)
         return flow
+
+    def _latency_sample_widget(self, sample, heading: str) -> Gtk.Expander:
+        expander = Gtk.Expander.new(f"{heading} · {_format_timestamp(sample.measured_at, full=True)}")
+        expander.set_focusable(True)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self._kv(box, "Route", f"{sample.route}/{sample.metric_scope}/{sample.protocol_id}")
+        self._kv(box, "Aliasversie", sample.model_version or "onbekend")
+        if sample.error:
+            self._kv(box, "Code", sample.error)
+        for metric in sample.metrics:
+            self._kv(box, metric.label, metric.display)
+        self._kv(box, "Tokens", sample.tokens)
+        self._kv(box, "Provenance", sample.provenance)
+        expander.set_child(box)
+        self.latency_expanders.append(expander)
+        return expander
+
+    def _build_latency(self) -> Gtk.Box:
+        detail = self.detail.latency
+        section = self._section("Latency")
+        if detail.imported_at:
+            self._kv(section, "Import", _format_timestamp(detail.imported_at, full=True))
+        if detail.message:
+            section.append(self._text_label(detail.message, "detail-subtitle"))
+        self.latency_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        accessible = " ".join(dump_latency_detail(detail))
+        self.latency_box.update_property([Gtk.AccessibleProperty.LABEL], [accessible])
+        section.append(self.latency_box)
+        if detail.status != "ok":
+            return section
+        if not detail.groups and not detail.samples and not detail.errors:
+            self.latency_box.append(self._text_label(
+                "Geen latency-metingen voor dit model.",
+                "detail-subtitle",
+            ))
+            return section
+        for group in detail.groups:
+            expander = Gtk.Expander.new(
+                f"Groep {group.route}/{group.metric_scope}/{group.protocol_id}/{group.model_version}: "
+                f"{group.sample_count} samples"
+            )
+            expander.set_focusable(True)
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            self._kv(box, "Laatste meting", _format_timestamp(group.latest_measured_at, full=True))
+            for metric in group.metrics:
+                value = metric.display
+                if metric.error:
+                    value = f"{value} ({metric.error})"
+                self._kv(box, metric.label, f"{value} · n={metric.count}")
+            expander.set_child(box)
+            self.latency_expanders.append(expander)
+            self.latency_box.append(expander)
+        for sample in detail.samples:
+            self.latency_box.append(self._latency_sample_widget(sample, "Unaggregated (aliasversie onbekend)"))
+        for sample in detail.errors:
+            self.latency_box.append(self._latency_sample_widget(sample, "Error-meting"))
+        return section
 
     def _build_price_history(self) -> Gtk.Box:
         section = self._section("Prijsverloop en historie")

@@ -344,7 +344,9 @@ def main(argv: list[str] | None = None) -> int:
                 (item for item in compute_lifespans(history, snapshot) if item.model == model_id),
                 None,
             )
-            detail = build_model_detail(info, lifespan, history, snapshot)
+            imported = load_latency(self.state_dir / "latency.json")
+            latency = build_latency_detail(imported, model_id, datetime.now(timezone.utc))
+            detail = build_model_detail(info, lifespan, history, snapshot, latency=latency)
             if self.detail_dialog is not None:
                 self.detail_dialog.close()
             self.detail_dialog = ModelDetailDialog(detail, on_close=self._detail_closed)
