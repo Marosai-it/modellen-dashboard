@@ -16,15 +16,18 @@ import subprocess
 import sys
 import threading
 from collections.abc import Callable
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .history import ensure_private_dir, load_history, load_latest, load_previous
+from .latency import load_latency
 from .lifespan import compute_lifespans
 from .readstate import filter_unread, load_read, mark_read
 from .settings import load_theme, save_theme
 from .sources import ROUTES
 from .updater import update_repo
 from .view import (
+    build_latency_detail,
     build_model_detail,
     build_rows,
     build_snapshot_summary,
@@ -145,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Mistral modellen-dashboard (GTK4)")
     parser.add_argument("--state-dir", type=Path, default=DEFAULT_STATE_DIR)
     parser.add_argument("--dump", action="store_true", help="print platte tabel en exit (headless)")
-    parser.add_argument("--dump-model", metavar="MODEL_ID", help="print detail, prijsreeksen en tijdlijn voor één model")
+    parser.add_argument("--dump-model", metavar="MODEL_ID", help="print detail, prijsreeksen, latency en tijdlijn voor één model")
     parser.add_argument("--route", choices=[r for r, _ in STACK_VIEWS], help="route om te dumpen (standaard: all)")
     parser.add_argument("--refresh", action="store_true", help="collector nu draaien vóór tonen")
     args = parser.parse_args(argv)
@@ -175,7 +178,10 @@ def main(argv: list[str] | None = None) -> int:
             (item for item in compute_lifespans(history, snapshot) if item.model == args.dump_model),
             None,
         )
-        print(dump_model_detail(build_model_detail(info, lifespan, history, snapshot)))
+        imported = load_latency(args.state_dir / "latency.json")
+        latency = build_latency_detail(imported, args.dump_model, datetime.now(timezone.utc))
+        detail = build_model_detail(info, lifespan, history, snapshot, latency=latency)
+        print(dump_model_detail(detail))
         return 0
     if args.dump:
         if snapshot is None:

@@ -4,9 +4,12 @@ from __future__ import annotations
 import re
 from collections.abc import Collection
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from decimal import Decimal
 from typing import Any
 
 from .history import parse_ts, sort_events
+from .latency import LatencyGroup, LatencyImport, LatencyMeasurement, LatencyMedian, aggregate_latency
 from .lifespan import LifespanRow
 from .model import HistoryEvent, ModelInfo, Snapshot
 from .prices import valid_price_currency, valid_price_number
@@ -154,6 +157,49 @@ class ModelRouteDetail:
 
 
 @dataclass
+class LatencyMetricDetail:
+    label: str
+    display: str
+    count: int | None
+    error: str | None = None
+
+
+@dataclass
+class LatencyGroupDetail:
+    route: str
+    metric_scope: str
+    protocol_id: str
+    model_version: str
+    sample_count: int
+    latest_measured_at: str
+    metrics: list[LatencyMetricDetail]
+
+
+@dataclass
+class LatencySampleDetail:
+    measured_at: str
+    route: str
+    metric_scope: str
+    protocol_id: str
+    model_version: str | None
+    status: str
+    error: str | None
+    metrics: list[LatencyMetricDetail]
+    tokens: str
+
+
+@dataclass
+class LatencyDetail:
+    status: str
+    imported_at: str
+    stale: bool
+    message: str
+    groups: list[LatencyGroupDetail] = field(default_factory=list)
+    samples: list[LatencySampleDetail] = field(default_factory=list)
+    errors: list[LatencySampleDetail] = field(default_factory=list)
+
+
+@dataclass
 class ModelDetail:
     model_id: str
     name: str
@@ -171,6 +217,7 @@ class ModelDetail:
     events: list[str] = field(default_factory=list)
     price_history: list[PriceHistory] = field(default_factory=list)
     timeline: list[TimelineEvent] = field(default_factory=list)
+    latency: LatencyDetail | None = None
 
 
 def _format_timestamp(ts: str, *, full: bool = False) -> str:
@@ -830,11 +877,170 @@ def build_price_history(
     return history
 
 
+LATENCY_STALE_SECONDS = 7 * 24 * 60 * 60
+LATENCY_LABEL_LIMIT = 40
+
+
+def _bounded_latency_text(text: str) -> str:
+    return text if len(text) <= LATENCY_LABEL_LIMIT else text[: LATENCY_LABEL_LIMIT - 1] + "…"
+
+
+def _format_latency_decimal(value: Decimal) -> str:
+    parts = value.as_tuple()
+    digits = parts.digits
+    if not any(digits):
+        return "0"
+    adjusted = value.adjusted()
+    if len(digits) <= 24 and -24 <= adjusted <= 24:
+        return _bounded_latency_text(format(value, "f"))
+    significant = digits[:6]
+    mantissa = str(significant[0])
+    rest = "".join(str(digit) for digit in significant[1:]).rstrip("0")
+    if rest:
+        mantissa += f".{rest}"
+    if parts.sign:
+        mantissa = f"-{mantissa}"
+    text = f"{mantissa}e{adjusted}"
+    if len(digits) > 6:
+        text += "…"
+    return _bounded_latency_text(text)
+
+
+def _latency_metric(label: str, median: LatencyMedian) -> LatencyMetricDetail:
+    if median.error:
+        display = "Niet beschikbaar"
+    elif median.value is None:
+        display = "Niet bekend"
+    else:
+        display = _format_latency_decimal(median.value)
+    return LatencyMetricDetail(label, display, median.count, median.error)
+
+
+def _latency_group_detail(group: LatencyGroup) -> LatencyGroupDetail:
+    return LatencyGroupDetail(
+        route=group.route,
+        metric_scope=group.metric_scope,
+        protocol_id=group.protocol_id,
+        model_version=group.model_version,
+        sample_count=group.sample_count,
+        latest_measured_at=group.samples[-1].measured_at,
+        metrics=[
+            _latency_metric("TTFT (s)", group.ttft_s),
+            _latency_metric("Eerste output (s)", group.first_output_s),
+            _latency_metric("Totaal (s)", group.total_s),
+            _latency_metric("Tokens/s", group.tokens_per_s),
+        ],
+    )
+
+
+def _latency_sample_detail(sample: LatencyMeasurement) -> LatencySampleDetail:
+    estimated = sample.tokens_estimated is not False
+    metrics = []
+    if sample.status == "ok":
+        values = (
+            ("TTFT (s)", sample.ttft_s, False),
+            ("Eerste output (s)", sample.first_output_s, False),
+            ("Totaal (s)", sample.total_s, False),
+            ("Tokens/s", sample.tokens_per_s, estimated),
+        )
+        for label, value, mark_estimated in values:
+            display = _format_latency_decimal(value) if value is not None else "Niet bekend"
+            if mark_estimated and value is not None:
+                display = _bounded_latency_text(f"~{display}")
+            metrics.append(LatencyMetricDetail(label, display, None))
+    tokens = "Niet bekend"
+    if sample.tokens is not None:
+        tokens = _bounded_latency_text(f"{'~' if estimated else ''}{sample.tokens}")
+    return LatencySampleDetail(
+        sample.measured_at,
+        sample.route,
+        sample.metric_scope,
+        sample.protocol_id,
+        sample.model_version,
+        sample.status,
+        sample.error,
+        metrics,
+        tokens,
+    )
+
+
+def build_latency_detail(imported: LatencyImport, model_id: str, now: datetime) -> LatencyDetail:
+    """Bouw een gewhitelist latency-presentatie voor één model."""
+    if imported.status == "missing":
+        return LatencyDetail("missing", "", False, "Geen latency-import gevonden.")
+    if imported.status == "invalid":
+        return LatencyDetail("invalid", "", False, "Latency-import onleesbaar.")
+    imported_at = parse_ts(imported.imported_at or "")
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    try:
+        now_utc = now.astimezone(timezone.utc)
+    except (OverflowError, ValueError):
+        raise ValueError("ongeldige now") from None
+    stale = imported_at is not None and (now_utc - imported_at).total_seconds() > LATENCY_STALE_SECONDS
+    message = "Latency-import is ouder dan 7 dagen." if stale else ""
+    aggregated = aggregate_latency(imported.measurements)
+    groups = [_latency_group_detail(group) for group in aggregated.groups if group.model == model_id]
+    samples = [
+        _latency_sample_detail(sample)
+        for sample in aggregated.unaggregated
+        if sample.model == model_id
+    ]
+    errors = [
+        _latency_sample_detail(sample)
+        for sample in imported.measurements
+        if sample.model == model_id and sample.status == "error"
+    ]
+    return LatencyDetail("ok", imported.imported_at or "", stale, message, groups, samples, errors)
+
+
+def _dump_latency_sample(sample: LatencySampleDetail, heading: str) -> list[str]:
+    version = sample.model_version or "onbekend"
+    lines = [
+        f"  {heading}: {_format_timestamp(sample.measured_at, full=True)} · "
+        f"{sample.route}/{sample.metric_scope}/{sample.protocol_id}/versie {version}"
+    ]
+    if sample.error:
+        lines.append(f"    Code: {sample.error}")
+    for metric in sample.metrics:
+        lines.append(f"    {metric.label}: {metric.display}")
+    lines.append(f"    Tokens: {sample.tokens}")
+    return lines
+
+
+def dump_latency_detail(detail: LatencyDetail) -> list[str]:
+    """Platte tekst voor latency, met expliciete statussen en meetcontext."""
+    lines = ["Latency:"]
+    if detail.imported_at:
+        lines.append(f"  Import: {_format_timestamp(detail.imported_at, full=True)}")
+    if detail.message:
+        lines.append(f"  {detail.message}")
+    if detail.status != "ok":
+        return lines
+    if not detail.groups and not detail.samples and not detail.errors:
+        lines.append("  Geen latency-metingen voor dit model.")
+    for group in detail.groups:
+        latest = _format_timestamp(group.latest_measured_at, full=True)
+        lines.append(
+            f"  Groep {group.route}/{group.metric_scope}/{group.protocol_id}/{group.model_version}: "
+            f"{group.sample_count} samples; laatste meting {latest}"
+        )
+        for metric in group.metrics:
+            error = f" ({metric.error})" if metric.error else ""
+            lines.append(f"    {metric.label}: {metric.display} (n={metric.count}){error}")
+    for sample in detail.samples:
+        lines.extend(_dump_latency_sample(sample, "Unaggregated (aliasversie onbekend)"))
+    for sample in detail.errors:
+        lines.extend(_dump_latency_sample(sample, "Error-meting"))
+    return lines
+
+
 def build_model_detail(
     info: ModelInfo,
     lifespan: LifespanRow | None,
     events: list[HistoryEvent],
     snapshot: Snapshot | None,
+    latency: LatencyDetail | None = None,
 ) -> ModelDetail:
     """Bouw een gewhitelist presentatiemodel uit lokale snapshot- en historydata."""
     display_info, current = _display_info(info, snapshot)
@@ -883,6 +1089,7 @@ def build_model_detail(
             for metric, _label in _PRICE_METRICS
         ],
         timeline=build_model_timeline(display_info, events),
+        latency=latency,
     )
 
 
@@ -939,6 +1146,8 @@ def dump_model_detail(detail: ModelDetail) -> str:
                 )
             if series.gap_after:
                 lines.append("    … gap aan het einde van de reeks")
+    if detail.latency is not None:
+        lines.extend(dump_latency_detail(detail.latency))
     lines.append("Tijdlijn:")
     if not detail.timeline:
         lines.append("  Geen events voor dit model in de bewaarde historie.")
