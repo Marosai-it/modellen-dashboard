@@ -32,11 +32,11 @@ def ensure_private_dir(path: Path) -> None:
 def parse_ts(ts: str) -> datetime | None:
     try:
         parsed = datetime.fromisoformat(ts)
-    except (TypeError, ValueError):
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc)
+    except (TypeError, ValueError, OverflowError):
         return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
 
 
 def sort_events(events: list[HistoryEvent]) -> list[HistoryEvent]:

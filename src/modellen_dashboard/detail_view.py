@@ -44,7 +44,12 @@ def _rgba(value: str) -> tuple[float, float, float, float]:
 
 def _chart_date(ts: str) -> str:
     parsed = parse_ts(ts)
-    return parsed.astimezone().strftime("%d-%m-%Y") if parsed else "onbekend"
+    if parsed is None:
+        return "onbekend"
+    try:
+        return parsed.astimezone().strftime("%d-%m-%Y")
+    except OverflowError:
+        return "onbekend"
 
 
 class PriceChart(Gtk.DrawingArea):

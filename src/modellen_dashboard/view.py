@@ -177,7 +177,10 @@ def _format_timestamp(ts: str, *, full: bool = False) -> str:
     parsed = parse_ts(ts)
     if parsed is None:
         return "onbekende tijd"
-    local = parsed.astimezone()
+    try:
+        local = parsed.astimezone()
+    except OverflowError:
+        return "onbekende tijd"
     short = f"{local.day} {MONTHS_NL[local.month - 1]} {local.year} · {local:%H:%M}"
     if not full:
         return short

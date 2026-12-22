@@ -8,14 +8,18 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
+from .history import parse_ts
 from .model import HistoryEvent, Snapshot
 
 
-def _parse_ts(ts: str) -> datetime | None:
-    try:
-        return datetime.fromisoformat(ts)
-    except ValueError:
-        return None
+def _compare_ts(left: str, right: str) -> int:
+    left_parsed = parse_ts(left)
+    right_parsed = parse_ts(right)
+    if left_parsed is None or right_parsed is None:
+        left_key, right_key = left, right
+    else:
+        left_key, right_key = left_parsed, right_parsed
+    return (left_key > right_key) - (left_key < right_key)
 
 
 @dataclass
@@ -52,18 +56,18 @@ def compute_lifespans(history: list[HistoryEvent], latest: Snapshot | None) -> l
         row = rows.setdefault(event.model, LifespanRow(model=event.model, status="onbekend"))
         if event.event == "model_new":
             row.appearances += 1
-            if not row.first_seen or event.ts < row.first_seen:
+            if not row.first_seen or _compare_ts(event.ts, row.first_seen) < 0:
                 row.first_seen = event.ts
-            if event.route not in row.route_first or event.ts < row.route_first[event.route]:
+            if event.route not in row.route_first or _compare_ts(event.ts, row.route_first[event.route]) < 0:
                 row.route_first[event.route] = event.ts
         else:
             row.removals += 1
-        if not row.last_seen or event.ts > row.last_seen:
+        if not row.last_seen or _compare_ts(event.ts, row.last_seen) > 0:
             row.last_seen = event.ts
     for row in rows.values():
         row.flapping = row.appearances >= 2 and row.removals >= 1  # weg én opnieuw erschienen
-        first = _parse_ts(row.first_seen)
-        last = _parse_ts(row.last_seen)
+        first = parse_ts(row.first_seen)
+        last = parse_ts(row.last_seen)
         if first and last:
             row.duration_s = max(0.0, (last - first).total_seconds())
         if latest is not None:
@@ -71,7 +75,7 @@ def compute_lifespans(history: list[HistoryEvent], latest: Snapshot | None) -> l
     # flapping eerst, dan verdwenen, daarbinnen recentste event eerst (stabiele sort)
     # sorteer op geparsede ts (string-compare breekt bij tz-wissel UTC→lokaal)
     def _ts_key(row: LifespanRow):
-        parsed = _parse_ts(row.last_seen)
+        parsed = parse_ts(row.last_seen)
         return (parsed or datetime.min.replace(tzinfo=timezone.utc), row.last_seen)
 
     result = sorted(rows.values(), key=_ts_key, reverse=True)
