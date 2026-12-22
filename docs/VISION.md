@@ -1,10 +1,10 @@
 # VISION — modellen-dashboard
 
-Last updated: 2026-12-20
+Last updated: 2026-12-22
 
 ## Wat
 
-Een native Linux-desktopapp (GTK4/libadwaita) met één overzichtelijk scherm waarop je ziet welke modellen Mistral aanbiedt — niet alleen de officiële catalogus, maar ook alles wat er écht via de API bereikbaar is per credential-route (API-key en Vibe OIDC), plus prijzen, capabilities en een geschiedenis van kortlevende aliassen.
+Een native Linux-desktopapp (GTK4/libadwaita) met één overzichtelijk scherm waarop je ziet welke modellen Mistral aanbiedt — niet alleen de officiële catalogus, maar ook alles wat er écht via de API bereikbaar is per credential-route (API-key en Vibe OIDC), plus prijzen, capabilities, optioneel handmatig geïmporteerde latency-metingen en een geschiedenis van kortlevende aliassen.
 
 ## Waarom
 
@@ -17,7 +17,7 @@ De gebruiker zelf (single-user, local desktop, Linux). Geen server, geen multi-u
 ## Wat het NIET is
 
 - geen budgetbeheerder; MD-001 is alleen een read-only budgetoverzicht in design, met implementatie nog open;
-- geen model-benchmark-tool; MD-002 is alleen handmatige latency-import in design en de app blijft GET-only;
+- geen model-benchmark-tool; MD-002 is handmatige latency-import. Loader, aggregatie, CLI en GTK zijn geïmplementeerd; alleen de private producer is nog open en de app blijft GET-only;
 - geen write-acties naar Mistral (read-only: models list, catalogus, prijzen).
 
 ## Success-criteria

@@ -1,6 +1,6 @@
 # ROADMAP — modellen-dashboard
 
-Last updated: 2026-12-20
+Last updated: 2026-12-22
 
 ## Plan
 
@@ -12,7 +12,7 @@ Last updated: 2026-12-20
 | 3. Periodieke updates | WO-3.1 systemd user timer (collector elke 5 min), WO-3.2 prijs-refresh (dagelijks, docs.mistral.ai), WO-3.3 .desktop launcher | ✅ 2026-12-20, inclusief installatie- en CI-follow-ups |
 | 4. Review en robustness | WO-6.1 t/m WO-6.17: reviewbevindingen, state-integriteit, parser, UI, security en installatie | ✅ 2026-12-20 |
 | 5. UI-verfijning en publicatie | WO-6.18 t/m WO-6.30: designreview, model-details, veilige instellingen, updater en backlog met stabiele ID's | ✅ 2026-12-20; visuele acceptatie specifiek voor WO-6.28 en WO-6.29, groene CI |
-| 6. Integratie-ontwerpen (optioneel) | MD-001 budgetoverzicht (WO-6.31) en MD-002 handmatige latency-import (WO-6.32) | 🟡 Designs afgerond en gepusht; implementatie open |
+| 6. Integratie-ontwerpen (optioneel) | MD-001 budgetoverzicht (WO-6.31) en MD-002 handmatige latency-import (WO-6.32) | 🟡 MD-001 implementatie open; MD-002 loader, aggregatie, CLI en GTK afgerond in WO-6.34–6.38, producer open |
 
 ## Decision log
 
@@ -26,10 +26,15 @@ Last updated: 2026-12-20
 - 2026-12-20 — **Nano-review (mistral-5-0-nano)**: oordeel AANPASSINGEN GEWENST; majors = route-herstel-storm (67 valse model_new, live bevestigd), catalog-falen stil, ts-collisies, retentie zonder archief. Goedgekeurd door de mens: quick poll 30 s + change-only snapshots, route-storm fix, schema v2, archief+prune.
 
 - 2026-12-20 — **Stabiele backlog-ID's en automatische close-out (WO-6.29/6.30).** Reden: MD-### ID's maken het verwijzen tussen ideeën en work orders eenvoudig; NORMS regel 11 laat een goedgekeurde push gevolgd worden door CI-controle en een docs-only statusupdate, zonder amend of force-push.
-- 2026-12-20 — **Private trust boundaries voor budget en latency (WO-6.31/6.32).** Reden: budgetdata komt via een GET-only collector met gewhitelist en gevalideerde state; latency komt alleen via handmatige import. Raw responses worden alleen in de collector gewhitelist; private helpers, echte bedragen en measurements blijven buiten de GTK-UI, git en CI.
+- 2026-12-20 — **Private trust boundaries voor budget en latency (WO-6.31/6.32).** Reden: budgetdata komt via een GET-only collector met gewhitelist en gevalideerde state; latency komt alleen via handmatige import. Raw responses worden alleen in de collector gewhitelist; private helpers en echte bedragen blijven buiten de GTK-UI, git en CI; raw measurements blijven buiten git, CI, logs en screenshots. Sinds WO-6.37/6.38 mogen uitsluitend gesanitiseerde latency-imports lokaal in de GTK-UI en CLI worden getoond.
+
+- 2026-12-22 — **Latency-presentatie en GTK (WO-6.37/6.38).** Reden: handmatige latency-import moest ook in de app zichtbaar worden zonder benchmarks of credentials in de UI. `ModelDetail.latency` is optioneel, de CLI laadt `latency.json` apart en de dialoog toont groepen, unaggregated samples, errors, provenance en veroudering. De gebruiker keurde de dialoog visueel goed.
+- 2026-12-22 — **Native events-expander (WO-6.39).** Reden: `Adw.ExpanderRow` alloceerde de eventinhoud niet en de hoofdcontent had geen scroller, waardoor het venster bij Laatste events kon verplaatsen. Native `Gtk.Expander` plus een scroller behoudt de 50-eventlimiet, read-state, reload en contentvolgorde. De gebruiker bevestigde op externe monitoren dat het venster blijft staan en dat hele-content-scroll en padding acceptabel zijn.
 
 ## Metrics (criterium 20)
 
 - Te meten in volgende sessies: startup-tijd UI, aantal events per dag in history.json en prijs-refresh success-rate.
 - CI: feature-run 50683782343 is via de GitHub API geverifieerd als **completed success**. Docs-only close-out runs worden lokaal gelogd volgens NORMS regel 11.
+- CI: de push `77e6a13..3013a55` (feature-commits plus lokale docs-close-outs; `3013a55` zelf is docs-only) is door de gebruiker gerapporteerd als Actions **Success** voor head `3013a55` (niet onafhankelijk geverifieerd). De docs-only follow-up-push `3013a55..2e47f1f` is gepusht zonder nieuwe gedeelde statusronde volgens NORMS regel 11.
 - Visuele review: acceptatie is specifiek geregistreerd voor model-details (WO-6.28) en het instellingenmenu (WO-6.29). De header/statusdesign uit WO-6.18 t/m WO-6.23 is geïmplementeerd; oudere WO-2.x-checklists zijn niet stilzwijgend als afzonderlijk visueel geaccepteerd gemarkeerd.
+- Visuele review: de latency-dialoog (WO-6.38) is visueel geaccepteerd en de Laatste events-fix (WO-6.39) is op externe monitoren geaccepteerd, inclusief whole-content-scroll en padding.

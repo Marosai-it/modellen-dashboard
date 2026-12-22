@@ -1,6 +1,6 @@
 # modellen-dashboard
 
-Native Linux desktop app (GTK4/libadwaita, Python) that shows in one clear screen which models Mistral offers — not just the official curated catalog, but everything actually served via `/v1/models` per credential route (**API key** and, if you use Vibe, **OIDC**) — with prices, capabilities, and a history of new/disappeared aliases (including short-lived test aliases).
+Native Linux desktop app (GTK4/libadwaita, Python) that shows in one clear screen which models Mistral offers — not just the official curated catalog, but everything actually served via `/v1/models` per credential route (**API key** and, if you use Vibe, **OIDC**) — with prices, capabilities, optional manually imported latency measurements, and a history of new/disappeared aliases (including short-lived test aliases).
 
 De documentatie in `docs/` is in het Nederlands.
 
@@ -14,11 +14,11 @@ export MISTRAL_API_KEY=...        # API route; the OIDC route additionally needs
 python3 -m pytest -q              # tests
 bin/modellen-dashboard-collect    # collect first snapshot
 bin/modellen-dashboard --dump     # headless table
-bin/modellen-dashboard --dump-model mistral-large-4-0  # model detail, price history and timeline
+bin/modellen-dashboard --dump-model mistral-large-4-0  # model detail, price history, optional latency and timeline
 bin/modellen-dashboard            # GTK4 UI
 ```
 
-- State (snapshots, history, read-state, settings) lives in `~/.local/state/modellen-dashboard/` — outside the repo.
+- State (snapshots, history, read-state, settings, and optional manually supplied `latency.json`) lives in `~/.local/state/modellen-dashboard/` — outside the repo. The app reads, validates, aggregates, and presents latency imports; it never runs benchmarks or writes measurements.
 - Periodic updates via systemd user timers (below); a 30 s quick poll catches short-lived aliases.
 - **Privacy**: the app is read-only towards Mistral (GET only) and never logs or prints keys/tokens. Runtime data stays local; network use is limited to the documented Mistral, pricing, OIDC and git update flows, with no telemetry. See `SECURITY.md`.
 - The OIDC route is optional: it uses Vibe's credential provider (`~/.local/lib/mistral_route.py`); without Vibe it is disabled with a clear message and the API-key route works standalone.
