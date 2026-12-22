@@ -1,4 +1,4 @@
-"""Read-only validatie van gesanitiseerde latency-imports (WO-6.34).
+"""Read-only latency-importvalidatie en compatibele medianen (WO-6.34/WO-6.35).
 
 De publieke app leest alleen gesanitiseerde lokale state. Deze module voert nooit
 metingen, netwerkcalls of writes uit en geeft geen raw JSON of exceptiondetails terug.
@@ -6,7 +6,9 @@ metingen, netwerkcalls of writes uit en geeft geen raw JSON of exceptiondetails 
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
@@ -23,6 +25,7 @@ LATENCY_ERROR_CODES = (
     "unavailable",
 )
 METRIC_FIELDS = ("ttft_s", "first_output_s", "total_s", "tokens_per_s")
+MAX_MEDIAN_DIGITS = 4000
 
 
 @dataclass(frozen=True)
@@ -52,6 +55,37 @@ class LatencyImport:
     imported_at: str | None = None
     measurements: tuple[LatencyMeasurement, ...] = ()
     error: str | None = None  # alleen "invalid_state" bij invalid
+
+
+@dataclass(frozen=True)
+class LatencyMedian:
+    value: Decimal | None
+    count: int
+    error: str | None = None  # alleen "precision_limit"
+
+
+@dataclass(frozen=True)
+class LatencyGroup:
+    model: str
+    route: str
+    metric_scope: str
+    protocol_id: str
+    model_version: str
+    samples: tuple[LatencyMeasurement, ...]
+    ttft_s: LatencyMedian
+    first_output_s: LatencyMedian
+    total_s: LatencyMedian
+    tokens_per_s: LatencyMedian
+
+    @property
+    def sample_count(self) -> int:
+        return len(self.samples)
+
+
+@dataclass(frozen=True)
+class LatencyAggregation:
+    groups: tuple[LatencyGroup, ...] = ()
+    unaggregated: tuple[LatencyMeasurement, ...] = ()
 
 
 def _text(raw: dict[str, Any], key: str) -> str:
@@ -165,3 +199,133 @@ def load_latency(path: Path) -> LatencyImport:
     except (OSError, ValueError, TypeError, AttributeError, OverflowError, RecursionError):
         return LatencyImport(status="invalid", error="invalid_state")
     return LatencyImport(status="ok", imported_at=imported_at, measurements=measurements)
+
+
+def _sample_key(sample: LatencyMeasurement) -> tuple:
+    parsed = parse_ts(sample.measured_at)
+    fallback = datetime.max.replace(tzinfo=timezone.utc)
+    return (parsed is None, parsed or fallback, sample.run_index is None, sample.run_index or 0)
+
+
+def _parts(value: Decimal) -> tuple[list[int], int]:
+    parts = value.as_tuple()
+    digits = list(parts.digits)
+    exponent = parts.exponent
+    while len(digits) > 1 and digits[-1] == 0:
+        digits.pop()
+        exponent += 1
+    return digits, exponent
+
+
+def _coefficient(digits: list[int]) -> int:
+    return int("".join(str(digit) for digit in digits))
+
+
+def _from_coefficient(coefficient: int, exponent: int) -> Decimal | None:
+    text = str(coefficient)
+    if len(text) > MAX_MEDIAN_DIGITS:
+        return None
+    return Decimal((0, tuple(int(digit) for digit in text), exponent))
+
+
+def _half(value: Decimal) -> Decimal | None:
+    digits, exponent = _parts(value)
+    if len(digits) > MAX_MEDIAN_DIGITS:
+        return None
+    coefficient = _coefficient(digits)
+    if coefficient == 0:
+        return Decimal(0)
+    if coefficient % 2:
+        coefficient *= 5
+        exponent -= 1
+    else:
+        coefficient //= 2
+    return _from_coefficient(coefficient, exponent)
+
+
+def _average(left: Decimal, right: Decimal) -> Decimal | None:
+    """Exact gemiddelde; None betekent dat de vaste precisiegrens geldt."""
+    try:
+        if left == right:
+            return left
+        left_digits, left_exponent = _parts(left)
+        right_digits, right_exponent = _parts(right)
+        if not any(left_digits):
+            return _half(right)
+        if not any(right_digits):
+            return _half(left)
+        exponent = min(left_exponent, right_exponent)
+        left_shift = left_exponent - exponent
+        right_shift = right_exponent - exponent
+        left_size = len(left_digits) + left_shift
+        right_size = len(right_digits) + right_shift
+        if max(left_size, right_size) + 2 > MAX_MEDIAN_DIGITS:
+            return None
+        total = (
+            _coefficient(left_digits) * 10**left_shift
+            + _coefficient(right_digits) * 10**right_shift
+        )
+        if total % 2:
+            return _from_coefficient(total * 5, exponent - 1)
+        return _from_coefficient(total // 2, exponent)
+    except (ArithmeticError, ValueError, TypeError):
+        return None
+
+
+def _median(values: list[Decimal]) -> LatencyMedian:
+    if not values:
+        return LatencyMedian(value=None, count=0)
+    ordered = sorted(values)
+    middle = len(ordered) // 2
+    if len(ordered) % 2:
+        return LatencyMedian(value=ordered[middle], count=len(values))
+    value = _average(ordered[middle - 1], ordered[middle])
+    if value is None:
+        return LatencyMedian(value=None, count=len(values), error="precision_limit")
+    return LatencyMedian(value=value, count=len(values))
+
+
+def _metric(
+    samples: tuple[LatencyMeasurement, ...],
+    name: str,
+    *,
+    actual_tokens: bool = False,
+) -> LatencyMedian:
+    values: list[Decimal] = []
+    for sample in samples:
+        value = getattr(sample, name)
+        if value is None:
+            continue
+        if actual_tokens and (type(sample.tokens) is not int or sample.tokens_estimated is not False):
+            continue
+        values.append(value)
+    return _median(values)
+
+
+def aggregate_latency(measurements: Iterable[LatencyMeasurement]) -> LatencyAggregation:
+    """Aggregeer alleen exacte protocol-/versiegroepen; onbekende versies blijven apart."""
+    grouped: dict[tuple[str, str, str, str, str], list[LatencyMeasurement]] = {}
+    unaggregated: list[LatencyMeasurement] = []
+    for sample in measurements:
+        if sample.status != "ok":
+            continue
+        if not sample.model_version:
+            unaggregated.append(sample)
+            continue
+        key = (sample.model, sample.route, sample.metric_scope, sample.protocol_id, sample.model_version)
+        grouped.setdefault(key, []).append(sample)
+    groups: list[LatencyGroup] = []
+    for key in sorted(grouped):
+        samples = tuple(sorted(grouped[key], key=_sample_key))
+        groups.append(LatencyGroup(
+            *key,
+            samples=samples,
+            ttft_s=_metric(samples, "ttft_s"),
+            first_output_s=_metric(samples, "first_output_s"),
+            total_s=_metric(samples, "total_s"),
+            tokens_per_s=_metric(samples, "tokens_per_s", actual_tokens=True),
+        ))
+    return LatencyAggregation(
+        groups=tuple(groups),
+        unaggregated=tuple(sorted(unaggregated, key=_sample_key)),
+    )
