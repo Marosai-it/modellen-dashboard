@@ -285,11 +285,17 @@ def main(argv: list[str] | None = None) -> int:
             self.content.append(self.stack)
             self.content.append(self.events_expander)
 
+            self.scroller = Gtk.ScrolledWindow()
+            self.scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+            self.scroller.set_hexpand(True)
+            self.scroller.set_vexpand(True)
+            self.scroller.set_child(self.content)
+
             outer = Gtk.Box.new(Gtk.Orientation.VERTICAL, 0)
             outer.add_css_class("dashboard")
             self.theme_root = outer
             outer.append(header)
-            outer.append(self.content)
+            outer.append(self.scroller)
             win.set_content(outer)
             self.css_provider = Gtk.CssProvider()
             self.css_provider.load_from_path(str(Path(__file__).with_name("style.css")))

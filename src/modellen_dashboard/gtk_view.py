@@ -7,7 +7,7 @@ Componenten:
 - OperationBanner/EmptyState: afzonderlijke operatie- en leegstaatmeldingen
 - SettingsMenu: thema-override via een toegankelijke popover
 - ModelTable: zoekveld + capability-checkboxes + sorteerbare ColumnView
-- build_events_expander: Adw.ExpanderRow met gekleurde event-labels
+- build_events_expander: Gtk.Expander met gekleurde event-labels
 """
 from __future__ import annotations
 
@@ -683,7 +683,7 @@ def build_events_expander(
     read_ids: set[str] | None = None,
     on_change=None,
     unread_count: int | None = None,
-) -> Adw.ExpanderRow:
+) -> Gtk.Expander:
     """Inbox 'Laatste events': toont ALLEEN ongelezen events.
 
     - per-event checkbox = selectie; 'alles selecteren' = alles selecteren
@@ -694,7 +694,7 @@ def build_events_expander(
     - on_change(new_read_ids): app slaat read-state op
     """
     read_ids = read_ids or set()
-    expander = Adw.ExpanderRow(title="")  # opent nooit automatisch; de app bewaart de gebruikersstaat
+    expander = Gtk.Expander(label="")  # opent nooit automatisch; de app bewaart de gebruikersstaat
     remaining_unread = len(unread_events) if unread_count is None else unread_count
 
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
@@ -711,7 +711,7 @@ def build_events_expander(
     checks: dict[str, Gtk.CheckButton] = {}
 
     def _set_title():
-        expander.set_title(
+        expander.set_label(
             f"Laatste events — {remaining_unread} ongelezen (van {total_count})"
             if remaining_unread
             else f"Laatste events ({total_count}, alles gelezen)"
@@ -782,5 +782,5 @@ def build_events_expander(
     _set_title()
     if not rows:
         box.append(Gtk.Label.new(_empty_text()))
-    expander.add_row(box)
+    expander.set_child(box)
     return expander

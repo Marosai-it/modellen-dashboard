@@ -52,6 +52,10 @@ def _rgb(widget: Gtk.Widget) -> tuple[int, int, int]:
 
 
 def _label_widgets(widget) -> list[Gtk.Label]:
+    if isinstance(widget, Gtk.Expander):
+        widget = widget.get_child()
+        if widget is None:
+            return []
     labels = [widget] if isinstance(widget, Gtk.Label) else []
     child = widget.get_first_child()
     while child is not None:
@@ -65,6 +69,10 @@ def _labels(widget) -> list[str]:
 
 
 def _find_button(widget, label: str) -> Gtk.Button | None:
+    if isinstance(widget, Gtk.Expander):
+        widget = widget.get_child()
+        if widget is None:
+            return None
     if isinstance(widget, Gtk.Button) and widget.get_label() == label:
         return widget
     child = widget.get_first_child()
@@ -216,8 +224,37 @@ def test_events_expander_counts_full_unread_and_stays_closed():
     ]
     expander = build_events_expander(events[:50], total_count=60, unread_count=60)
     assert not expander.get_expanded()
-    assert "60 ongelezen (van 60)" in expander.get_title()
+    assert "60 ongelezen (van 60)" in expander.get_label()
     assert sum("model_new" in text for text in _labels(expander)) == 50
+
+
+def test_scrolled_events_expander_has_scrollable_viewport():
+    events = [
+        HistoryEvent(ts=f"2026-12-20T10:01:{i:02d}+00:00", route="api", event="model_new", model=f"m{i}")
+        for i in range(60)
+    ]
+    expander = build_events_expander(events[:50], total_count=60, unread_count=60)
+    content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    content.append(expander)
+    scroller = Gtk.ScrolledWindow()
+    scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+    scroller.set_vexpand(True)
+    scroller.set_child(content)
+    window = Gtk.Window()
+    window.set_default_size(400, 300)
+    window.set_child(scroller)
+    window.present()
+    expander.set_expanded(True)
+    for _ in range(10):
+        GLib.usleep(50000)
+        _drain_events()
+    try:
+        adjustment = scroller.get_vadjustment()
+        assert expander.get_height() > 0
+        assert adjustment.get_upper() > adjustment.get_page_size()
+    finally:
+        window.destroy()
+        _drain_events()
 
 
 def test_app_integrates_no_data_healthy_routes_actions_events_and_theme(tmp_path, monkeypatch):
@@ -250,6 +287,9 @@ def test_app_integrates_no_data_healthy_routes_actions_events_and_theme(tmp_path
         assert app_module.main(["--state-dir", str(tmp_path)]) == 0
         dashboard = captured["app"]
         _drain_events()
+        assert dashboard.content.get_parent().get_parent() is dashboard.scroller
+        assert dashboard.scroller.get_parent() is dashboard.theme_root
+        assert dashboard.scroller.get_vexpand()
         assert dashboard.window is not None
         assert dashboard.stack.get_visible_child_name() == "all"
         assert not dashboard.summary_band.get_visible()
@@ -288,8 +328,17 @@ def test_app_integrates_no_data_healthy_routes_actions_events_and_theme(tmp_path
         assert dashboard.switcher.get_parent() is dashboard.nav_row
         assert dashboard.header.get_title_widget() is not dashboard.switcher
         assert not hasattr(dashboard, "status_label")
+        dashboard.events_expander.set_expanded(True)
+        GLib.usleep(250000)
+        _drain_events()
+        dashboard.reload()
+        _drain_events()
+        assert dashboard.events_expander.get_expanded()
+        assert dashboard.content.get_parent().get_parent() is dashboard.scroller
+        dashboard.events_expander.set_expanded(False)
+        _drain_events()
         assert not dashboard.events_expander.get_expanded()
-        assert "60 ongelezen (van 60)" in dashboard.events_expander.get_title()
+        assert "60 ongelezen (van 60)" in dashboard.events_expander.get_label()
         assert sum("model_new" in text for text in _labels(dashboard.events_expander)) == 50
         assert dashboard.stack.get_page(dashboard.history_view).get_title() == "Geschiedenis — 60 ongelezen"
         details_button = _find_button(dashboard.tables["all"], "Details")
@@ -323,7 +372,7 @@ def test_app_integrates_no_data_healthy_routes_actions_events_and_theme(tmp_path
         )
         mark_read.emit("clicked")
         _drain_events()
-        assert "20 ongelezen (van 70)" in dashboard.events_expander.get_title()
+        assert "20 ongelezen (van 70)" in dashboard.events_expander.get_label()
         assert dashboard.stack.get_page(dashboard.history_view).get_title() == "Geschiedenis — 20 ongelezen"
         assert sum("model_new" in text for text in _labels(dashboard.events_expander)) == 20
         dimmed = [label for label in _label_widgets(dashboard.history_view) if "dim-label" in label.get_css_classes()]

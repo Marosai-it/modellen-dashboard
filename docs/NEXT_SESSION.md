@@ -6,6 +6,8 @@ Last updated: 2026-12-22
 
 ## Work orders
 
+- [ ] **WO-6.39 Laatste events zonder vensterverplaatsing** — 🟡 actief 2026-12-22; native `Gtk.Expander` plus scroller is geïmplementeerd en automatisch geverifieerd, externe-monitoracceptatie is open. De oude `Adw.ExpanderRow` bleef hoogte 54 houden; native expander geeft een scrollbare viewport. Verificatie: 3 gerichte tests, 294 volledige tests, 251 passed/7 skipped no-gi, secret-scan schoon en onafhankelijke review **SHIP** inclusief een echte-layoutprobe (`upper 3150 > page 691`). Diff: 75 toevoegingen/18 verwijderingen = 93 regels. Nog geen commit of push; visuele controle van hele-content-scroll en mee-scrollende padding is vereist.
+
 - [x] **WO-6.38 Latency-hardening en GTK** — ✅ 2026-12-22: exacte wetenschappelijke labels binnen 40 tekens, provenance `True`=`~`, `False`=exact en `None`=`?`, en een toegankelijke GTK-latencysectie die bij elke dialoogopening apart laadt. Hardening-commit `b0b9c86` en GTK-commit `d151809` zijn lokaal. Verificatie: 12 gerichte/285 volledige hardening-tests en 8 GTK-tests/293 volledige tests, no-gi respectievelijk 251+6 en 251+7, secret-scans schoon en onafhankelijke reviews **SHIP**. De gebruiker keurde de dialoog visueel goed op de desktop. Diffs: 163 en 380 regels. Niets gepusht.
 
 - [x] **WO-6.37 Latency-presentatie en CLI** — ✅ 2026-12-22: pure presentatie voor missing/invalid/leeg, groepen, unaggregated measurements en errors, met expliciete `precision_limit`, geschatte tokens, begrensde Decimal-labels en 7 dagen veroudering vanaf `imported_at`. `ModelDetail.latency` is optioneel en `load_state()` is ongewijzigd; `--dump-model` laadt latency apart. Naive en extreme `now` zijn na review expliciet afgehandeld. Verificatie: 10 gerichte tests, 283 volledige tests, 249 passed/6 skipped no-gi, 114 gerelateerde tests, echte launcher exit 0, secret-scan schoon en onafhankelijke re-review **SHIP** voor beide majors. Diff: 495 toevoegingen/4 verwijderingen = 499 regels. Feature-commit `c3cc33b` is alleen lokaal en niet gepusht. Wetenschappelijke verfijning, provenance-weergave en resterende docs zijn expliciet verplaatst naar WO-6.38.
@@ -18,7 +20,7 @@ Last updated: 2026-12-22
 
 - [x] **WO-6.33 Repository-visibility documentatie** — ✅ 2026-12-20: actuele docs markeren de repo private met behoud van alle strikte secret-, credential- en sharing-regels voor latere deling. Oudere publicatieanalyse en work-order-historie blijven historisch. Er is geen code- of credentialgedragswijziging. De exacte staged tree doorstond 200 tests en de secret-scan; onafhankelijke visibility-audit: **SHIP**. Visibility-commit `11a48c0` is gepusht en de gebruiker rapporteert Actions **Success** met een totale duur van **19 s**. MD-001 en MD-002 blijven open voor afzonderlijke implementatie.
 
-Er is geen actieve work order. De private producer is de volgende kandidaat en vereist expliciete goedkeuring voor werk buiten de repo met uitsluitend synthetische input. MD-001 blijft een alternatief met een eigen credential-scope; eerdere uitgestelde contractbeslissingen blijven open.
+WO-6.39 is actief voor de scrolled-layoutfix voor Laatste events. De private producer en MD-001 blijven daarna kandidaten met eigen goedkeuringen; eerdere uitgestelde contractbeslissingen blijven open.
 
 - [x] **WO-6.32 Latency-import design spike** — ✅ 2026-12-20: het design is geaccepteerd. MD-002 is publiek generiek en blijft open voor producer, loader en UI. Het lokale, gitignored ontwerp beschrijft een private producer die gesanitiseerde `latency.json` (0600) buiten de repo schrijft; de publieke loader leest en valideert alleen dat bestand en voert nooit een benchmark of private helper uit. Aggregatie is beperkt tot dezelfde combinatie van model, route, metric scope, protocol-ID en bekende aliasversie; timestamps en geschatte tokens blijven expliciet. Er is geen implementatiecode geschreven en geen env-bestand of live meting gelezen. De exacte staged tree doorstond 200 tests en de secret-scan. Feature-commit `1fa1fc0` is gepusht en Actions-run 50683782343 is groen.
 
@@ -101,12 +103,12 @@ Er is geen actieve work order. De private producer is de volgende kandidaat en v
 - [x] **WO-3.1–3.3 Periodiek** — ✅ 2026-12-20: units gekopieerd naar ~/.config/systemd/user en timers draaien (quick 30 s, collect 5 min, prices dagelijks — geverifieerd via systemctl --user list-timers).
 - [x] **WO-4.4 Levensduur/flapping per alias** — ✅ 2026-12-20: `lifespan.py` (compute_lifespans: appearances/removals/flapping=weg+opnieuw, duur, per-route first_seen) + 4e tab 'Levensduur' in de ViewStack. Precies voor kortlevende test-aliases.
 
-## Slotblok (na WO-6.38)
+## Slotblok (start WO-6.39)
 
 - Datum: 2026-12-22
-- Status: WO-6.38 is afgerond met lokale commits `b0b9c86` en `d151809`; deze docs-only close-out wordt afzonderlijk lokaal gecommit. Er is geen actieve work order en niets van WO-6.38 is gepusht. Ook WO-6.36 en WO-6.37 staan nog lokaal. Eerdere pushes zijn geverifieerd tot en met `77e6a13`; de gebruiker rapporteerde Actions **Success** voor `3ce99d1`. De oude CI-status van `9b3ed82` blijft ongeverifieerd.
-- Wijziging: exacte wetenschappelijke labels en tokenprovenance in de presentatie, plus een optionele toegankelijke GTK-latencysectie die bij elke dialoogopening apart laadt. Geen producer, netwerk, credentials of echte measurements.
-- Verificatie: hardening 12 gerichte/285 volledige tests, no-gi 251+6 en diff 163; GTK 8 tests/293 volledige tests, no-gi 251+7 en diff 380. Secret-scans schoon, onafhankelijke reviews **SHIP** en visuele desktopacceptatie door de gebruiker.
-- Open voor een volgende sessie: de private producer is de volgende kandidaat en vereist expliciete goedkeuring voor werk buiten de repo met synthetische input. MD-001 is een alternatief met eigen credential-scope; eerdere uitgestelde contractbeslissingen blijven open.
-- Privacy: alleen synthetische data en tijdelijke TZ-instellingen gebruikt; geen env-bestanden, credentials, live output of benchmarks gelezen of uitgevoerd. De demo-state is na acceptatie verwijderd.
-- Blokkades: geen voor de lokale WO-6.38 close-out. Pushen en nieuwe CI-verificatie voor deze WO zijn niet uitgevoerd; onafhankelijke Actions-toegang blijft beperkt.
+- Status: WO-6.39 is actief. Native `Gtk.Expander` plus scroller is geïmplementeerd en automatisch geverifieerd; externe-monitoracceptatie is nog open. Er is nog geen commit of push voor deze WO. Eerdere pushes zijn geverifieerd tot en met `77e6a13`; recente WO-6.36–6.38-commits staan nog lokaal.
+- Wijziging: native expander met `set_label`/`get_label` en `set_child`, plus een scroller met automatic policies, hexpand en vexpand. Eventlimiet, read-state, reload en contentvolgorde blijven behouden.
+- Verificatie: 3 gerichte tests, 294 volledige tests en 251 passed/7 skipped no-gi; secret-scan en script-scan schoon; onafhankelijke review **SHIP** met echte-layoutprobe `upper 3150 > page 691`. Diff: 75 toevoegingen/18 verwijderingen = 93 regels.
+- Huidige scope: visuele controle dat het venster op dezelfde externe monitor blijft, dat de volledige hoofdcontent scrollt en dat de mee-scrollende padding acceptabel is. MD-013 is een afzonderlijk bestaand backlogpunt en wordt niet in deze fix gemengd.
+- Privacy: alleen synthetische events en tijdelijke probes gebruikt; probe-bestanden zijn verwijderd.
+- Blokkades: externe-monitoracceptatie is open. Als de fix niet helpt, wordt activatie en monitor-geometrie geïnstrumenteerd in plaats van gegokt.
