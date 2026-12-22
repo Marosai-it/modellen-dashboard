@@ -6,7 +6,7 @@ Last updated: 2026-12-22
 
 ## Work orders
 
-- [ ] **WO-6.40 Documentatie-actualisatie** — 🟡 actief 2026-12-22, uitsluitende correcties van bestaande docs goedgekeurd. Werk verouderde push-/CI-status, feature-status en visuele acceptatie bij in NEXT_SESSION.md, ARCHITECTURE.md, ROADMAP.md, VISION.md en INDEX.md; werk latency-help en state-informatie in README.md en SECURITY.md bij. Geen nieuw Voxtral-backlogitem en geen featurewijziging. Acceptatie: audit van alle gecorrigeerde statements, volledige tests en secret-scan groen, onafhankelijke read-only review en alleen lokale commits; pushen vereist aparte goedkeuring.
+- [x] **WO-6.40 Documentatie-actualisatie** — ✅ 2026-12-22: bestaande docs gecorrigeerd voor push-/CI-status, latency-loader/aggregatie/CLI/GTK, visuele acceptatie, modulelijst en README/SECURITY-state-informatie. De architectuurdataflow bevat nu optionele gesanitiseerde latency-imports; push ranges en close-outcommits zijn exact gemaakt en WO-6.32 is tijdgebonden. Geen featurewijziging of nieuw Voxtral-backlogitem. Verificatie: statement-audit, `git diff --check`, 294 volledige tests, secret-scan schoon en onafhankelijke re-review **SHIP** nadat vijf reviewbevindingen zijn opgelost. Diff: 41 toevoegingen/35 verwijderingen = 76 regels. Feature-commit `da7e14c` en deze docs-only close-out zijn lokaal; niets is gepusht.
 
 - [x] **WO-6.39 Laatste events zonder vensterverplaatsing** — ✅ 2026-12-22: `Adw.ExpanderRow` is vervangen door native `Gtk.Expander` en de hoofdcontent staat in een scroller met automatic policies, hexpand en vexpand. De 50-eventlimiet, read-state, reload en contentvolgorde zijn behouden. Verificatie: 3 gerichte tests, 294 volledige tests, 251 passed/7 skipped no-gi, secret-scan schoon en onafhankelijke review **SHIP** met echte-layoutprobe (`upper 3150 > page 691`). Feature-commit `4a2bd6c` is meege pusht in de push eindigend op `3013a55`; de gebruiker rapporteert Actions **Success** voor die push (niet onafhankelijk geverifieerd door de agent). De gebruiker bevestigde op zijn externe monitoren dat het venster niet meer verplaatst en dat hele-content-scroll en padding acceptabel zijn. Diff: 76 toevoegingen/18 verwijderingen = 94 regels. Push-close-out `2e47f1f` is de head van de daaropvolgende docs-only push.
 
@@ -22,7 +22,7 @@ Last updated: 2026-12-22
 
 - [x] **WO-6.33 Repository-visibility documentatie** — ✅ 2026-12-20: actuele docs markeren de repo private met behoud van alle strikte secret-, credential- en sharing-regels voor latere deling. Oudere publicatieanalyse en work-order-historie blijven historisch. Er is geen code- of credentialgedragswijziging. De exacte staged tree doorstond 200 tests en de secret-scan; onafhankelijke visibility-audit: **SHIP**. Visibility-commit `11a48c0` is gepusht en de gebruiker rapporteert Actions **Success** met een totale duur van **19 s**. MD-001 blijft open voor implementatie; bij MD-002 is alleen de producer nog open.
 
-WO-6.40 is actief voor uitsluitende documentatiecorrecties. De private producer en MD-001 blijven daarna kandidaten met eigen goedkeuringen; eerdere uitgestelde contractbeslissingen blijven open.
+Er is geen actieve work order. De private producer en MD-001 blijven kandidaten met eigen goedkeuringen; eerdere uitgestelde contractbeslissingen blijven open.
 
 - [x] **WO-6.32 Latency-import design spike** — ✅ 2026-12-20: het design is geaccepteerd. MD-002 is publiek generiek; loader, aggregatie, CLI en GTK zijn afgerond in WO-6.34–6.38 en alleen de producer blijft open. Het lokale, gitignored ontwerp beschrijft een private producer die gesanitiseerde `latency.json` (0600) buiten de repo schrijft; de publieke loader leest en valideert alleen dat bestand en voert nooit een benchmark of private helper uit. Aggregatie is beperkt tot dezelfde combinatie van model, route, metric scope, protocol-ID en bekende aliasversie; timestamps en geschatte tokens blijven expliciet. In deze design-spike is geen implementatiecode geschreven en is geen env-bestand of live meting gelezen. De exacte staged tree doorstond 200 tests en de secret-scan. Feature-commit `1fa1fc0` is gepusht en Actions-run 50683782343 is groen.
 
@@ -105,11 +105,12 @@ WO-6.40 is actief voor uitsluitende documentatiecorrecties. De private producer 
 - [x] **WO-3.1–3.3 Periodiek** — ✅ 2026-12-20: units gekopieerd naar ~/.config/systemd/user en timers draaien (quick 30 s, collect 5 min, prices dagelijks — geverifieerd via systemctl --user list-timers).
 - [x] **WO-4.4 Levensduur/flapping per alias** — ✅ 2026-12-20: `lifespan.py` (compute_lifespans: appearances/removals/flapping=weg+opnieuw, duur, per-route first_seen) + 4e tab 'Levensduur' in de ViewStack. Precies voor kortlevende test-aliases.
 
-## Slotblok (start WO-6.40)
+## Slotblok (na WO-6.40)
 
 - Datum: 2026-12-22
-- Status: WO-6.40 is actief voor bestaande documentatiecorrecties na een audit. WO-6.39 is afgerond en gepusht; de docs-close-outs zijn gepusht tot en met `2e47f1f`. Er is geen nieuw Voxtral-backlogitem.
-- Wijziging: alleen verouderde push-/CI-status, feature-status, visuele acceptatie, modulelijst en README/SECURITY-latency-informatie. Geen featurewijziging.
-- Verificatie: audit van gecorrigeerde statements, volledige tests, secret-scan en onafhankelijke read-only review volgen nog.
-- Privacy: geen env-bestanden, credentials of live state gelezen; alleen bestaande docs en code ter verificatie.
-- Blokkades: geen voor de correcties. Pushen vereist afzonderlijke goedkeuring.
+- Status: WO-6.40 is afgerond met lokale feature-commit `da7e14c`; deze docs-only close-out is eveneens lokaal. Er is geen actieve work order en niets van WO-6.40 is gepusht. `origin/main` blijft `2e47f1f`.
+- Wijziging: alleen correcties van bestaande docs voor push-/CI-status, feature-status, visuele acceptatie, latency-dataflow, modulelijst en README/SECURITY-informatie. Geen featurewijziging of nieuw Voxtral-backlogitem.
+- Verificatie: statement-audit en `git diff --check` schoon, 294 volledige tests passed, secret-scan schoon en onafhankelijke re-review **SHIP** nadat drie majors en twee minors zijn opgelost. Diff feature-commit: 41 toevoegingen/35 verwijderingen = 76 regels.
+- Open voor een volgende sessie: de private producer vereist expliciete goedkeuring voor werk buiten de repo met uitsluitend synthetische input. MD-001 vereist een eigen credential-scope. MD-013 blijft een afzonderlijk backlogpunt.
+- Privacy: geen env-bestanden, credentials of live state gelezen; alleen bestaande docs, code en git-historie ter verificatie.
+- Blokkades: geen voor de lokale close-out. Pushen vereist afzonderlijke goedkeuring.
