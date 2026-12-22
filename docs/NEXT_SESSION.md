@@ -6,11 +6,11 @@ Last updated: 2026-12-22
 
 ## Work orders
 
-- [ ] **WO-6.34 MD-002 publieke latency-loader** — 🟡 actief 2026-12-22, expliciet goedgekeurd door de gebruiker en na de diff-limiet afgebakend tot alleen de loader. Bouw een read-only `latency.py` voor gewhiteliste validatie van synthetische `latency.json`-state met expliciete missing/invalid-staten en vaste foutcodes. Geen aggregatie, producer, UI, netwerk, benchmarks, credentials, env-bestanden of state-writes. Aggregatie is verplaatst naar een voorgestelde WO-6.35 die afzonderlijke goedkeuring vereist. Acceptatie: gerichte en volledige tests groen, secret-scan schoon, onafhankelijke review en max circa 500 diffregels.
+- [x] **WO-6.34 MD-002 publieke latency-loader** — ✅ 2026-12-22: read-only `latency.py` met gewhiteliste validatie van synthetische `latency.json`-state, expliciete missing/invalid-staten en vaste foutcodes. Geen aggregatie, producer, UI, netwerk, benchmarks, credentials, env-bestanden of state-writes. De eerste review vond een RecursionError-escape en een circulaire errorcode-test; beide zijn gerepareerd en de onafhankelijke re-review is **SHIP**. Exacte staged feature-tree: 47 gerichte tests en 247 volledige tests groen, secret-scan schoon, 399 toevoegingen/5 verwijderingen. Feature-commit `7259f5d` is alleen lokaal en niet gepusht; er wordt geen nieuwe CI-status geclaimd. Aggregatie is verplaatst naar voorgestelde WO-6.35 en vereist afzonderlijke goedkeuring.
 
 - [x] **WO-6.33 Repository-visibility documentatie** — ✅ 2026-12-20: actuele docs markeren de repo private met behoud van alle strikte secret-, credential- en sharing-regels voor latere deling. Oudere publicatieanalyse en work-order-historie blijven historisch. Er is geen code- of credentialgedragswijziging. De exacte staged tree doorstond 200 tests en de secret-scan; onafhankelijke visibility-audit: **SHIP**. Visibility-commit `11a48c0` is gepusht en de gebruiker rapporteert Actions **Success** met een totale duur van **19 s**. MD-001 en MD-002 blijven open voor afzonderlijke implementatie.
 
-WO-6.34 is actief voor alleen de loader. De aggregatie is als WO-6.35 voorgesteld maar niet actief zonder nieuwe goedkeuring. MD-001, de MD-002 producer en de MD-002 UI blijven eveneens open voor afzonderlijke expliciete goedkeuring.
+Er is geen actieve work order. WO-6.35 voor MD-002-aggregatie is voorgesteld maar vereist expliciete goedkeuring. MD-001, de MD-002 producer en de MD-002 UI blijven eveneens open voor afzonderlijke goedkeuring.
 
 - [x] **WO-6.32 Latency-import design spike** — ✅ 2026-12-20: het design is geaccepteerd. MD-002 is publiek generiek en blijft open voor producer, loader en UI. Het lokale, gitignored ontwerp beschrijft een private producer die gesanitiseerde `latency.json` (0600) buiten de repo schrijft; de publieke loader leest en valideert alleen dat bestand en voert nooit een benchmark of private helper uit. Aggregatie is beperkt tot dezelfde combinatie van model, route, metric scope, protocol-ID en bekende aliasversie; timestamps en geschatte tokens blijven expliciet. Er is geen implementatiecode geschreven en geen env-bestand of live meting gelezen. De exacte staged tree doorstond 200 tests en de secret-scan. Feature-commit `1fa1fc0` is gepusht en Actions-run 50683782343 is groen.
 
@@ -93,12 +93,12 @@ WO-6.34 is actief voor alleen de loader. De aggregatie is als WO-6.35 voorgestel
 - [x] **WO-3.1–3.3 Periodiek** — ✅ 2026-12-20: units gekopieerd naar ~/.config/systemd/user en timers draaien (quick 30 s, collect 5 min, prices dagelijks — geverifieerd via systemctl --user list-timers).
 - [x] **WO-4.4 Levensduur/flapping per alias** — ✅ 2026-12-20: `lifespan.py` (compute_lifespans: appearances/removals/flapping=weg+opnieuw, duur, per-route first_seen) + 4e tab 'Levensduur' in de ViewStack. Precies voor kortlevende test-aliases.
 
-## Slotblok (na WO-6.33)
+## Slotblok (na WO-6.34)
 
-- Datum: 2026-12-20
-- Status: WO-6.33 is afgerond en gepusht; er is geen actieve work order. De repo is private en alle strikte secret-, credential- en sharing-regels blijven bindend. De CI van de eerdere session-close commit `9b3ed82` blijft niet geverifieerd.
-- Wijziging: actuele docs markeren private visibility; oudere publicatieanalyse en work-order-historie blijven historisch. Er is geen code- of credentialgedragswijziging.
-- Verificatie: de exacte staged tree doorstond 200 tests en de secret-scan; onafhankelijke visibility-audit: **SHIP**. Visibility-commit `11a48c0` is gepusht en de gebruiker rapporteert Actions **Success** met een totale duur van **19 s**. De docs-only close-out-run wordt lokaal gelogd.
-- Open voor een volgende sessie: MD-001-implementatie en MD-002 producer/loader/UI, plus andere BACKLOG-items, telkens na expliciete goedkeuring.
-- Privacy: geen env-bestanden, live output of benchmarks gelezen of uitgevoerd; de private instelling is niet omzeild met anonieme requests.
-- Blokkades: geen voor deze docs-close-out; nieuwe implementatie vereist een aparte goedkeuring.
+- Datum: 2026-12-22
+- Status: WO-6.34 is afgerond met lokale feature-commit `7259f5d`; deze docs-only close-out wordt afzonderlijk lokaal gecommit. Er is geen actieve work order en niets is gepusht. De repo blijft private met alle strikte secret-, credential- en sharing-regels. De oude CI-status van `9b3ed82` blijft ongeverifieerd.
+- Wijziging: alleen een read-only latency-loader met strikte whitelist/validatie en synthetische tests. Geen aggregatie, producer, UI, netwerk, benchmarks, credentials of state-writes.
+- Verificatie: exacte staged feature-tree doorstond 47 gerichte tests en 247 volledige tests plus de secret-scan; onafhankelijke re-review na twee gerepareerde majors: **SHIP**. Feature-diff: 399 toevoegingen/5 verwijderingen, binnen de grens.
+- Open voor een volgende sessie: voorgestelde WO-6.35 voor aggregatie vereist expliciete goedkeuring; MD-001, producer en UI blijven apart. Decimal-formaat/magnitude, strengere datetimes en tokens bij error zijn gedocumenteerde vervolgbeslissingen en geen stilzwijgend gewijzigde scope.
+- Privacy: alleen synthetische data gebruikt; geen env-bestanden, credentials, live output of benchmarks gelezen of uitgevoerd en geen anonieme toegang tot de private repo gebruikt.
+- Blokkades: geen voor de lokale WO-6.34 close-out. Pushen en nieuwe CI-verificatie zijn niet uitgevoerd; de oude `9b3ed82`-status kon niet worden opgehaald omdat `gh` ontbreekt en de connector geen check-runs aanbiedt.
