@@ -14,7 +14,7 @@ Last updated: 2026-12-20
 3. **Tests zijn de spec.** Schrijf/uitbreid tests vóór of mét code. Nooit een bestaande test aanpassen om groen te krijgen.
 4. **Eén work order per commit**, max diff ~500 lines; ref in commit message (`WO-1.2: ...`).
 5. **Geen force-push**, clean checkout, commit zo snel mogelijk. Push alleen door de mens/orchestrator.
-6. **post_agent hook** draait `python3 -m pytest -q` na elke main-turn; rood = stoppen en onderzoeken.
+6. **post_agent hook** draait na elke main-turn alleen de tests die bij de gewijzigde bronbestanden horen (`.vibe/scripts/run_changed_tests.py`, fallback = volledige suite); rood = stoppen en onderzoeken. De volledige suite (`python3 -m pytest -q`) blijft leidend in de Definition of Done en in CI.
 7. **pre_tool guard** blokkeert destructieve commando's (strict).
 8. Bij twijfel over scope: stop en rapporteer. Na 3× dezelfde fout: stop en rapporteer.
 9. **Dit project is PRIVATE op GitHub** (`github.com/Marosai-it/modellen-dashboard`, visibility gewijzigd op 2026-12-20): nooit private namen, `/home/<user>/`-paden, interne hosts/IP's, keys/tokens of persoonlijke notities in een commit. `docs/sessions/` is gitignored (lokaal blijven). Deze regels blijven ook bij latere publieke deling bindend. Vóór elke commit: `python3 scripts/check_secrets.py .` groen. Bij twijfel: niet committen, mens vragen.
