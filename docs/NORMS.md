@@ -24,7 +24,7 @@ Last updated: 2026-12-20
 ## Definition of done (per work order)
 
 - acceptatiecriteria uit docs/NEXT_SESSION.md aantoonbaar gehaald (test groen + commando draait);
-- `python3 -m pytest -q` groen;
+- `python3 -m pytest -q` groen, inclusief de docs-consistency guard (`tests/test_docs_consistency.py`: README ↔ `bin/`, `systemd/`, CLI-flags, INDEX — houd de README-quickstart actueel);
 - docs/NEXT_SESSION.md afgevinkt + sessielog in docs/sessions/ (lokaal-only, gitignored — regel 9: repo is private; NEXT_SESSION.md is wél in git als gedeelde working memory);
 - na een goedgekeurde push: daadwerkelijke push-/CI-status volgens regel 11 bijgewerkt;
 - geen secrets in de diff.

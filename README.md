@@ -26,6 +26,17 @@ bin/modellen-dashboard            # GTK4 UI
 - The OIDC route is optional: it uses Vibe's credential provider (`~/.local/lib/mistral_route.py`); without Vibe it is disabled with a clear message and the API-key route works standalone.
 - Price refresh scrapes `docs.mistral.ai/pricing` and is **opt-in** (`--refresh-prices`) — check Mistral's ToS before scheduling it.
 
+## End-user setup (one command)
+
+For a desktop install without manual steps:
+
+```bash
+git clone <repo-url> modellen-dashboard && cd modellen-dashboard
+./setup.sh
+```
+
+`setup.sh` checks the dependencies (Python 3 + PyGObject, GTK4/libadwaita, git, a systemd user session), asks once for your Mistral API key and stores it in `~/.config/mistral/env` (mode 0600, outside the repo — never committed, logged, or shown), then runs `install.sh` (desktop launcher + systemd units) and enables the collect (every 5 min) and quick-poll (every 30 s) timers. It is idempotent: re-run it any time, e.g. after moving the repo. Useful flags: `--with-prices` (daily price refresh from docs.mistral.ai — check Mistral's ToS first), `--with-budget` (daily `GET /v1/billing/budget`, needs `MISTRAL_BUDGET_KEY` in the env file or Vibe OIDC), `--skip-deps`, `--skip-timers`, `--no-collect`.
+
 ## Desktop launcher (once, the right way)
 
 ```bash
