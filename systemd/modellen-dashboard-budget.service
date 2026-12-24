@@ -1,0 +1,6 @@
+[Unit]
+Description=Modellen-dashboard budget-refresh (GET /v1/billing/budget, gesanitiseerd)
+
+[Service]
+Type=oneshot
+ExecStart="@REPO@/bin/modellen-dashboard-budget"

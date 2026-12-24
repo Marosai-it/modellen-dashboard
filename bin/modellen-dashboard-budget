@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Budgetproducer voor het modellen-dashboard - draait onder de VIBE-python
+# (OIDC-route heeft vibe.core.platform_auth nodig).
+#
+# Alleen GET /v1/billing/budget; credential uitsluitend MISTRAL_BUDGET_KEY of
+# Vibe OIDC (nooit de algemene API-key-fallback). Schrijft gesanitiseerde
+# budget.json (0600) in de state-dir.
+#
+# Gebruik: modellen-dashboard-budget [--state-dir DIR]
+set -euo pipefail
+
+# Optioneel: lokale env-bron buiten de repo (bevat keys; alleen gesourced, nooit gelogd)
+[ -f "$HOME/.config/mistral/env" ] && . "$HOME/.config/mistral/env"
+export MISTRAL_BUDGET_KEY 2>/dev/null || true
+
+repo="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+
+find_vibe_python() {
+  local vibe_bin candidate
+  vibe_bin="$(command -v vibe || true)"
+  if [[ -n "$vibe_bin" ]]; then
+    candidate="$(dirname "$(dirname "$(readlink -f "$vibe_bin")")")/bin/python"
+    [[ -x "$candidate" ]] && { echo "$candidate"; return 0; }
+  fi
+  # fallback: bekende uv-tool-locatie (dock-omgeving heeft geen PATH naar uv-tools)
+  candidate="$HOME/.local/share/uv/tools/mistral-vibe/bin/python"
+  if [[ -x "$candidate" ]] && "$candidate" -c 'import vibe' >/dev/null 2>&1; then
+    echo "$candidate"; return 0
+  fi
+  # fallback: system python met vibe importeerbaar
+  if python3 -c 'import vibe' >/dev/null 2>&1; then
+    command -v python3; return 0
+  fi
+  return 1
+}
+
+vibe_python="$(find_vibe_python)" || { echo "Vibe Python niet gevonden (PATH en ~/.local/share/uv/tools)" >&2; exit 1; }
+
+# project-src (mistral_route.py is hier niet nodig; de producer gebruikt de vibe-API direct)
+export PYTHONPATH="$repo/src${PYTHONPATH:+:$PYTHONPATH}"
+exec "$vibe_python" -m modellen_dashboard.budget_collect "$@"

@@ -58,6 +58,10 @@ def _assert_installed(repo: Path, home: Path) -> None:
         assert _executable(service_path, "ExecStart=") == str(repo / "bin/modellen-dashboard-collect")
         assert "@REPO@" not in service_path.read_text(encoding="utf-8")
         assert (units / f"modellen-dashboard-{name}.timer").is_file()
+    budget_service = units / "modellen-dashboard-budget.service"
+    assert _executable(budget_service, "ExecStart=") == str(repo / "bin/modellen-dashboard-budget")
+    assert "@REPO@" not in budget_service.read_text(encoding="utf-8")
+    assert (units / "modellen-dashboard-budget.timer").is_file()
 
 
 def test_install_uses_actual_repo_path_for_desktop_and_systemd(tmp_path: Path):

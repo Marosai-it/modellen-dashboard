@@ -15,10 +15,12 @@ python3 -m pytest -q              # tests
 bin/modellen-dashboard-collect    # collect first snapshot
 bin/modellen-dashboard --dump     # headless table
 bin/modellen-dashboard --dump-model mistral-large-4-0  # model detail, price history, optional latency and timeline
+bin/modellen-dashboard --dump-budget  # headless budget overview from budget.json
+bin/modellen-dashboard-budget         # budget producer: GET /v1/billing/budget (MISTRAL_BUDGET_KEY or OIDC only)
 bin/modellen-dashboard            # GTK4 UI
 ```
 
-- State (snapshots, history, read-state, settings, and optional manually supplied `latency.json`) lives in `~/.local/state/modellen-dashboard/` — outside the repo. The app reads, validates, aggregates, and presents latency imports; it never runs benchmarks or writes measurements.
+- State (snapshots, history, read-state, settings, `budget.json`, and optional manually supplied `latency.json`) lives in `~/.local/state/modellen-dashboard/` — outside the repo. The app reads, validates, aggregates, and presents latency imports; it never runs benchmarks or writes measurements. `budget.json` is written only by the budget producer (sanitized whitelist, 0600); the UI reads that file only.
 - Periodic updates via systemd user timers (below); a 30 s quick poll catches short-lived aliases.
 - **Privacy**: the app is read-only towards Mistral (GET only) and never logs or prints keys/tokens. Runtime data stays local; network use is limited to the documented Mistral, pricing, OIDC and git update flows, with no telemetry. See `SECURITY.md`.
 - The OIDC route is optional: it uses Vibe's credential provider (`~/.local/lib/mistral_route.py`); without Vibe it is disabled with a clear message and the API-key route works standalone.
@@ -40,6 +42,7 @@ systemctl --user daemon-reload
 systemctl --user enable --now modellen-dashboard-collect.timer   # every 5 min: full collect
 systemctl --user enable --now modellen-dashboard-quick.timer      # every 30 s: quick poll
 systemctl --user enable --now modellen-dashboard-prices.timer
+systemctl --user enable --now modellen-dashboard-budget.timer    # daily: GET billing/budget → budget.json
 ```
 
 ## Updates
