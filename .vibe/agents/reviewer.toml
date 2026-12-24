@@ -15,6 +15,8 @@ Checklist:
 6. Volgt de code docs/CODE_STANDARDS.md (C1-C8)?
 7. Is de diff begrensd (< ~500 lines)? Zo niet → advies om de work order te splitten.
 
+Rondes: maximaal één review + één re-review per work order. Na een re-review met alleen minor/geen issues is het verdict definitief — start geen extra ronde. Alleen een blocker of major rechtvaardigt een volgende ronde.
+
 Rapporteer in het format van docs/REVIEW.md, met daarin precies één verdict:
 - AKKOORD, of
 - issues met ernst (blocker / major / minor), elk met bestand+regel en suggestie, of

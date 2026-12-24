@@ -3,14 +3,17 @@
 # Pas het test-commando aan je stack aan: pytest / npm test / task test / go test ./... etc.
 # tests/test_placeholder.py laat de hook direct groen starten — vervang door echte tests.
 
-# Draai de test-suite na elke turn van de main agent.
+# Draai na elke turn van de main agent alleen de tests die bij de gewijzigde
+# bronbestanden horen (mapping src/modellen_dashboard/<module>.py →
+# tests/test_<module>*.py). Bij geen mapping valt het script terug op de
+# volledige suite. De volledige suite draait altijd in CI.
 [[hooks]]
 name = "tests-after-turn"
 type = "post_agent"
 match = "main"
-command = "python3 -m pytest -q"
+command = "python3 .vibe/scripts/run_changed_tests.py"
 timeout = 300.0
-description = "Test-suite draaien na elke main-agent turn"
+description = "Gerichte tests na elke main-agent turn; volledige suite bij geen mapping en in CI"
 
 # Blokkeer destructieve shell-commando's (rm -rf /, force push, git reset --hard, ...).
 [[hooks]]
