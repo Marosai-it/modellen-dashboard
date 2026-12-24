@@ -19,6 +19,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .budget import load_budget
 from .history import ensure_private_dir, load_history, load_latest, load_previous
 from .latency import load_latency
 from .lifespan import compute_lifespans
@@ -27,6 +28,7 @@ from .settings import load_theme, save_theme
 from .sources import ROUTES
 from .updater import update_repo
 from .view import (
+    build_budget_summary,
     build_latency_detail,
     build_model_detail,
     build_rows,
@@ -34,6 +36,7 @@ from .view import (
     collector_busy_message,
     collector_failure_message,
     collector_unavailable_message,
+    dump_budget,
     dump_model_detail,
     dump_text,
     event_slices,
@@ -149,6 +152,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--state-dir", type=Path, default=DEFAULT_STATE_DIR)
     parser.add_argument("--dump", action="store_true", help="print platte tabel en exit (headless)")
     parser.add_argument("--dump-model", metavar="MODEL_ID", help="print detail, prijsreeksen, latency en tijdlijn voor één model")
+    parser.add_argument("--dump-budget", action="store_true", help="print budgetoverzicht uit budget.json en exit (headless)")
     parser.add_argument("--route", choices=[r for r, _ in STACK_VIEWS], help="route om te dumpen (standaard: all)")
     parser.add_argument("--refresh", action="store_true", help="collector nu draaien vóór tonen")
     args = parser.parse_args(argv)
@@ -189,6 +193,10 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         route = None if args.route in (None, "all") else args.route
         print(dump_text(snapshot, history, route=route, previous=previous))
+        return 0
+    if args.dump_budget:
+        state = load_budget(args.state_dir / "budget.json")
+        print(dump_budget(build_budget_summary(state, datetime.now(timezone.utc))))
         return 0
 
     import gi  # noqa: PLC0415 — alleen in GUI-modus

@@ -4,10 +4,11 @@ from __future__ import annotations
 import re
 from collections.abc import Collection
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
 
+from .budget import BudgetState
 from .history import parse_ts, sort_events
 from .latency import LatencyGroup, LatencyImport, LatencyMeasurement, LatencyMedian, aggregate_latency
 from .lifespan import LifespanRow
@@ -1017,6 +1018,111 @@ def build_latency_detail(imported: LatencyImport, model_id: str, now: datetime) 
         if sample.model == model_id and sample.status == "error"
     ]
     return LatencyDetail("ok", imported.imported_at or "", stale, message, groups, samples, errors)
+
+
+BUDGET_ROUTE_LABELS = {"api": "API", "vibe": "Vibe"}
+BUDGET_STALE_AFTER = timedelta(days=1)
+BUDGET_LOW_FRACTION = Decimal("0.10")
+
+
+@dataclass
+class BudgetRouteSummary:
+    route: str
+    label: str
+    available: bool
+    amounts: str
+    reset: str
+    payg: str
+    warning: str
+
+
+@dataclass
+class BudgetSummary:
+    status: str  # "ok" | "missing" | "invalid"
+    message: str
+    currency: str | None
+    checked_at: str | None
+    updated_at: str | None
+    stale: bool
+    routes: list[BudgetRouteSummary]
+
+
+def _budget_amount(value: Decimal | None, currency: str | None) -> str:
+    if value is None:
+        return "onbekend"
+    return f"{value} {currency}" if currency else f"{value} (valuta onbekend)"
+
+
+def build_budget_summary(
+    state: BudgetState,
+    now: datetime,
+    *,
+    low_fraction: Decimal = BUDGET_LOW_FRACTION,
+    stale_after: timedelta = BUDGET_STALE_AFTER,
+) -> BudgetSummary:
+    """Pure presentatie van budgetstate; geen raw JSON of credentialdata."""
+    if state.status == "missing":
+        return BudgetSummary("missing", "Geen budgetdata gevonden (budget.json ontbreekt).", None, None, None, False, [])
+    if state.status == "invalid":
+        return BudgetSummary("invalid", f"Budgetstate onleesbaar ({state.error or 'invalid_state'}).", None, None, None, False, [])
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    updated = parse_ts(state.updated_at) if state.updated_at else None
+    try:
+        stale = updated is None or (now.astimezone(timezone.utc) - updated) > stale_after
+    except (OverflowError, ValueError):
+        stale = True
+    messages = []
+    if state.error:
+        messages.append(f"Laatste check gaf foutcode '{state.error}'.")
+    if stale:
+        messages.append("Data is verouderd (of nooit succesvol geschreven).")
+    routes: list[BudgetRouteSummary] = []
+    for route in state.routes:
+        label = BUDGET_ROUTE_LABELS.get(route.route, route.route)
+        if route.status != "ok":
+            routes.append(BudgetRouteSummary(route.route, label, False, "Niet beschikbaar.", "", "", ""))
+            continue
+        pct = f"{route.usage_percentage}%" if route.usage_percentage is not None else "onbekend"
+        amounts = (
+            f"Rest {_budget_amount(route.remaining, state.currency)} van {_budget_amount(route.initial, state.currency)}"
+            f" · gebruikt {_budget_amount(route.used, state.currency)} · {pct}"
+        )
+        reset = _format_timestamp(route.reset_at, full=True) if route.reset_at else "Resetmoment onbekend"
+        payg = {True: "PAYG aan", False: "PAYG uit"}.get(route.payg_enabled, "PAYG onbekend")
+        warning = ""
+        if (
+            route.payg_enabled is False
+            and route.initial is not None
+            and route.remaining is not None
+            and route.initial > 0
+            and route.remaining < low_fraction * route.initial
+        ):
+            warning = "Lage rest zonder PAYG: een 402-melding is mogelijk vóór de reset."
+        routes.append(BudgetRouteSummary(route.route, label, True, amounts, reset, payg, warning))
+    return BudgetSummary("ok", " ".join(messages), state.currency, state.checked_at, state.updated_at, stale, routes)
+
+
+def dump_budget(summary: BudgetSummary) -> str:
+    """Platte tekst voor --dump-budget (headless/CI)."""
+    lines = ["Budget:", f"  Status: {summary.message or 'Actueel.'}"]
+    if summary.status != "ok":
+        return "\n".join(lines)
+    lines.append(f"  Valuta: {summary.currency or 'onbekend'}")
+    checked = _format_timestamp(summary.checked_at, full=True) if summary.checked_at else "onbekend"
+    updated = _format_timestamp(summary.updated_at, full=True) if summary.updated_at else "nooit"
+    lines.append(f"  Laatste check: {checked}")
+    lines.append(f"  Laatste succesvolle write: {updated}")
+    if summary.stale:
+        lines.append("  Verouderd: ja")
+    for route in summary.routes:
+        lines.append(f"  {route.label}: {route.amounts}")
+        if route.available:
+            lines.append(f"    Reset: {route.reset}")
+            lines.append(f"    {route.payg}")
+        if route.warning:
+            lines.append(f"    Waarschuwing: {route.warning}")
+    return "\n".join(lines)
 
 
 def _dump_latency_sample(sample: LatencySampleDetail, heading: str) -> list[str]:

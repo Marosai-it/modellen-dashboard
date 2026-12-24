@@ -20,7 +20,7 @@ Last updated: 2026-12-22
 | docs/EVENTS_REVIEW_BRIEF.md | historisch events-ontwerp; actuele status via MD-ID's in BACKLOG |
 | docs/sessions/ | sessielogs en ontwerpplannen — lokaal-only (gitignored; repo is private) |
 | README.md | korte intro + run |
-| src/modellen_dashboard/ | code: collector/sources/prices/history/latency/model/readstate/lifespan/view/detail_view/settings/updater/app/gtk_view |
+| src/modellen_dashboard/ | code: collector/sources/prices/history/latency/budget/model/readstate/lifespan/view/detail_view/settings/updater/app/gtk_view |
 | tests/ | pytest spec |
 | data/prices.json | gecachte prijzen (seed + refresh) |
 | systemd/ | user units voor collect (5 min), quick poll (30 s) en prices (dagelijks) |
