@@ -138,3 +138,19 @@ def test_summary_band_hidden_when_budget_missing_and_no_snapshot():
     assert not band.get_visible()  # "missing" is geen toonbare data
     band.set_summary(None)
     assert not band.get_visible()
+
+
+def test_budget_button_sits_in_top_row_not_in_homogeneous_routes_box():
+    from modellen_dashboard.view import RouteStatus, SnapshotSummary as SummaryModel
+    band = SnapshotSummary()
+    assert band.budget_button.get_parent() is band.top_box
+    assert band.headline.get_parent() is band.top_box
+    band.set_summary(SummaryModel("kop", "detail", 1, [RouteStatus("api", "success", "API: ok", "d")], True, "ts"))
+    band.set_budget(build_budget_summary(_state(), NOW))
+    route_children = []
+    child = band.routes_box.get_first_child()
+    while child is not None:
+        route_children.append(child)
+        child = child.get_next_sibling()
+    assert band.budget_button not in route_children
+    assert len(route_children) == 1  # alleen de route-knop; de budgetknop staat in de kopregel

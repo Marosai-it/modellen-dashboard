@@ -332,14 +332,19 @@ class SnapshotSummary(Gtk.Box):
         self.detail.add_css_class("summary-detail")
         self.routes_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
         self.routes_box.set_homogeneous(True)
-        self.append(self.headline)
+        # Budget-knop staat rechtsboven in de kopregel: nooit in de
+        # homogene route-rij, daar werd hij bij een smal venster afgekapt.
+        self.top_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=16)
+        self.headline.set_hexpand(True)
+        self.top_box.append(self.headline)
+        self.budget_button = BudgetButton()
+        self.top_box.append(self.budget_button)
+        self.append(self.top_box)
         self.append(self.detail)
         self.append(self.routes_box)
         self._route_buttons: list[RouteStatusButton] = []
         self._summary: SnapshotSummaryModel | None = None
         self._budget: BudgetSummaryModel | None = None
-        self.budget_button = BudgetButton()
-        self.routes_box.append(self.budget_button)
         self.set_visible(False)
 
     def set_summary(self, summary: SnapshotSummaryModel | None) -> None:
@@ -361,17 +366,11 @@ class SnapshotSummary(Gtk.Box):
             button.set_hexpand(True)
             self.routes_box.append(button)
             self._route_buttons.append(button)
-        # budgetknop blijft rechtsachter in de rij
-        if self.budget_button.get_parent() is self.routes_box:
-            self.routes_box.remove(self.budget_button)
-        self.routes_box.append(self.budget_button)
 
     def set_budget(self, summary: BudgetSummaryModel | None) -> None:
         self._budget = summary
         if summary is not None:
             self.budget_button.set_budget(summary)
-        if self.budget_button.get_parent() is None:
-            self.routes_box.append(self.budget_button)
         # "missing" is geen toonbare data: de band blijft dan verborgen zonder snapshot
         has_budget = summary is not None and summary.status != "missing"
         self.set_visible(self._summary is not None or has_budget)
