@@ -381,6 +381,8 @@ def main(argv: list[str] | None = None) -> int:
             busy_routes = ROUTES if self.status.collector_state == "running" else ()
             summary = build_snapshot_summary(self.snapshot, busy_routes=busy_routes)
             self.summary_band.set_summary(summary)
+            budget = build_budget_summary(load_budget(self.state_dir / "budget.json"), datetime.now(timezone.utc))
+            self.summary_band.set_budget(budget)
             if collector_error:
                 self.summary_band.detail.set_visible(False)
             for table in self.tables.values():

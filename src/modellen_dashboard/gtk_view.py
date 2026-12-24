@@ -24,7 +24,9 @@ from .history import parse_ts  # noqa: E402
 from .model import HistoryEvent  # noqa: E402
 from .settings import DEFAULT_THEME, THEMES  # noqa: E402
 from .view import CAP_KEYS, Row, RouteStatus, fmt_event, row_matches  # noqa: E402
+from .view import BudgetSummary as BudgetSummaryModel  # noqa: E402
 from .view import SnapshotSummary as SnapshotSummaryModel  # noqa: E402
+from .view import _format_timestamp  # noqa: E402
 
 
 class HistoryView(Gtk.ScrolledWindow):
@@ -213,6 +215,84 @@ class RouteStatusButton(Gtk.Button):
         self.close_popover()
 
 
+class BudgetButton(Gtk.Button):
+    """Eén rustige budgetknop in de samenvattingsband; per-route details in een popover."""
+
+    def __init__(self):
+        super().__init__()
+        self.add_css_class("route-status")
+        self._icon = Gtk.Image.new_from_icon_name("dialog-information-symbolic")
+        label = Gtk.Label.new("Budget")
+        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        box.set_halign(Gtk.Align.CENTER)
+        box.append(self._icon)
+        box.append(label)
+        self.set_child(box)
+        self._popover: Gtk.Popover | None = Gtk.Popover()
+        self._popover.set_parent(self)
+        self._content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self._popover.set_child(self._content)
+        self.connect("clicked", BudgetButton._show_detail)
+
+    def _show_detail(self) -> None:
+        if self._popover is not None:
+            self._popover.popup()
+
+    def close_popover(self) -> None:
+        if self._popover is not None:
+            self._popover.popdown()
+            self._popover.unparent()
+            self._popover = None
+
+    def do_dispose(self) -> None:
+        self.close_popover()
+
+    def set_budget(self, summary: BudgetSummaryModel) -> None:
+        self.close_popover()
+        self._popover = Gtk.Popover()
+        self._popover.set_parent(self)
+        self._popover.set_child(self._content)
+        warning = any(route.warning for route in summary.routes)
+        if summary.status == "invalid" or warning:
+            self._icon.set_from_icon_name("dialog-warning-symbolic")
+            self.remove_css_class("status-success")
+            self.add_css_class("status-error")
+        elif summary.status == "ok":
+            self._icon.set_from_icon_name("emblem-ok-symbolic")
+            self.add_css_class("status-success")
+            self.remove_css_class("status-error")
+        else:
+            self._icon.set_from_icon_name("dialog-information-symbolic")
+            self.remove_css_class("status-success")
+            self.remove_css_class("status-error")
+        lines: list[str] = []
+        if summary.status != "ok":
+            lines.append(summary.message)
+        else:
+            if summary.message:
+                lines.append(summary.message)
+            for route in summary.routes:
+                lines.append(f"{route.label}: {route.amounts}")
+                if route.available:
+                    lines.append(f"  Reset: {route.reset} · {route.payg}")
+                if route.warning:
+                    lines.append(f"  Waarschuwing: {route.warning}")
+            if summary.checked_at:
+                lines.append(f"Laatste check: {_format_timestamp(summary.checked_at, full=True)}")
+            updated = _format_timestamp(summary.updated_at, full=True) if summary.updated_at else "nooit"
+            lines.append(f"Laatste write: {updated}" + (" · verouderd" if summary.stale else ""))
+        while (child := self._content.get_first_child()) is not None:
+            self._content.remove(child)
+        for text in lines:
+            item = Gtk.Label.new(text)
+            item.set_xalign(0)
+            item.set_wrap(True)
+            item.set_max_width_chars(46)
+            self._content.append(item)
+        self.set_tooltip_text(lines[0] if lines else "Budget")
+        self.update_property([Gtk.AccessibleProperty.LABEL], ["Budget. " + " ".join(lines[:3])])
+
+
 class SnapshotSummary(Gtk.Box):
     """Summary band; route details stay one keyboard action away."""
 
@@ -233,10 +313,16 @@ class SnapshotSummary(Gtk.Box):
         self.append(self.detail)
         self.append(self.routes_box)
         self._route_buttons: list[RouteStatusButton] = []
+        self._summary: SnapshotSummaryModel | None = None
+        self._budget: BudgetSummaryModel | None = None
+        self.budget_button = BudgetButton()
+        self.routes_box.append(self.budget_button)
         self.set_visible(False)
 
     def set_summary(self, summary: SnapshotSummaryModel | None) -> None:
-        self.set_visible(summary is not None)
+        self._summary = summary
+        has_budget = self._budget is not None and self._budget.status != "missing"
+        self.set_visible(summary is not None or has_budget)
         if summary is None:
             return
         self.headline.set_text(summary.headline)
@@ -252,6 +338,20 @@ class SnapshotSummary(Gtk.Box):
             button.set_hexpand(True)
             self.routes_box.append(button)
             self._route_buttons.append(button)
+        # budgetknop blijft rechtsachter in de rij
+        if self.budget_button.get_parent() is self.routes_box:
+            self.routes_box.remove(self.budget_button)
+        self.routes_box.append(self.budget_button)
+
+    def set_budget(self, summary: BudgetSummaryModel | None) -> None:
+        self._budget = summary
+        if summary is not None:
+            self.budget_button.set_budget(summary)
+        if self.budget_button.get_parent() is None:
+            self.routes_box.append(self.budget_button)
+        # "missing" is geen toonbare data: de band blijft dan verborgen zonder snapshot
+        has_budget = summary is not None and summary.status != "missing"
+        self.set_visible(self._summary is not None or has_budget)
 
 
 class OperationBanner(Gtk.Box):
