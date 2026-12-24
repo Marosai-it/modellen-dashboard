@@ -12,6 +12,7 @@ from gi.repository import Adw, Gdk, Gtk, Pango  # noqa: E402
 
 from .history import parse_ts  # noqa: E402
 from .view import (  # noqa: E402
+    BudgetSummary,
     ModelDetail,
     PriceHistory,
     PriceSeries,
@@ -633,3 +634,137 @@ class ModelDetailDialog(_DIALOG_BASE):
     def _toggle_events(self, *_args) -> None:
         self._events_expanded = not self._events_expanded
         self._populate_events()
+
+
+class BudgetDialog(_DIALOG_BASE):
+    """Centraal budgetvenster (WO-6.48): midden op het scherm, te sluiten via X, Sluiten of Escape.
+
+    Zelfde shell als ModelDetailDialog; de inhoud komt uit het pure BudgetSummary-model.
+    """
+
+    def __init__(self, summary: BudgetSummary, on_close: Callable | None = None):
+        super().__init__()
+        self.on_close = on_close
+        self.set_title("Budget")
+        if _HAS_ADW_DIALOG:
+            self.set_content_width(560)
+            self.set_content_height(520)
+        else:
+            self.set_default_size(560, 520)
+            self.set_modal(True)
+
+        self.theme_root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        self.theme_root.add_css_class("dashboard")
+        header = Adw.HeaderBar()
+        header.set_title_widget(Adw.WindowTitle.new("Budget", ""))
+        close_button = Gtk.Button.new_with_label("✕")
+        close_button.set_tooltip_text("Sluiten")
+        close_button.set_valign(Gtk.Align.CENTER)
+        close_button.connect("clicked", lambda *_args: self.close())
+        header.pack_end(close_button)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
+        content.add_css_class("dashboard-content")
+        texts = self._fill(content, summary)
+        bottom = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        bottom.set_halign(Gtk.Align.END)
+        sluiten = Gtk.Button.new_with_label("Sluiten")
+        sluiten.connect("clicked", lambda *_args: self.close())
+        bottom.append(sluiten)
+        content.append(bottom)
+
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_child(content)
+        scrolled.set_vexpand(True)
+        if _HAS_ADW_DIALOG:
+            toolbar = Adw.ToolbarView()
+            toolbar.add_top_bar(header)
+            toolbar.set_content(scrolled)
+            self.theme_root.append(toolbar)
+        else:
+            self.set_titlebar(header)
+            self.theme_root.append(scrolled)
+        self.set_child(self.theme_root)
+        self.update_property([Gtk.AccessibleProperty.LABEL], ["Budget. " + " ".join(texts[:4])])
+
+        self.style_manager = Adw.StyleManager.get_default()
+        self._theme_handler = self.style_manager.connect("notify::dark", self._sync_theme)
+        self._sync_theme()
+        self.key_controller = None
+        if _HAS_ADW_DIALOG:
+            self.connect("closed", self._notify_closed)
+        else:
+            self.connect("close-request", self._notify_closed)
+            self.key_controller = Gtk.EventControllerKey.new()
+            self.key_controller.connect("key-pressed", self._on_key_pressed)
+            self.add_controller(self.key_controller)
+
+    def _fill(self, content: Gtk.Box, summary: BudgetSummary) -> list[str]:
+        texts: list[str] = []
+
+        def add_label(text: str, *, bold: bool = False, indent: bool = False, parent: Gtk.Box | None = None) -> None:
+            item = Gtk.Label.new(("    " if indent else "") + text)
+            item.set_xalign(0)
+            item.set_wrap(True)
+            item.set_max_width_chars(52)
+            if bold:
+                attrs = Pango.AttrList()
+                attrs.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
+                item.set_attributes(attrs)
+            (parent or content).append(item)
+            texts.append(text)
+
+        if summary.status != "ok":
+            add_label(summary.message)
+        else:
+            if summary.message:
+                add_label(summary.message)
+            for route in summary.routes:
+                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+                add_label(f"{route.label}: {route.headline}", bold=True, parent=box)
+                for detail in route.details:
+                    add_label(detail, indent=True, parent=box)
+                if route.warning:
+                    row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+                    row.append(Gtk.Image.new_from_icon_name("dialog-warning-symbolic"))
+                    add_label(route.warning, parent=row)
+                    box.append(row)
+                content.append(box)
+            if summary.checked_at:
+                add_label(f"Laatste check: {_format_timestamp(summary.checked_at, full=True)}")
+            updated = _format_timestamp(summary.updated_at, full=True) if summary.updated_at else "nooit"
+            add_label(f"Laatste write: {updated}" + (" · verouderd" if summary.stale else ""))
+        return texts
+
+    def present(self, parent=None) -> None:
+        if _HAS_ADW_DIALOG:
+            super().present(parent)
+        else:
+            if parent is not None:
+                self.set_transient_for(parent)
+            super().present()
+
+    def _notify_closed(self, *_args) -> None:
+        self._disconnect_theme()
+        if self.on_close is not None:
+            self.on_close(self)
+
+    def _disconnect_theme(self) -> None:
+        if self._theme_handler:
+            self.style_manager.disconnect(self._theme_handler)
+            self._theme_handler = 0
+
+    def _on_key_pressed(self, _controller, keyval, _keycode, _state) -> bool:
+        if keyval == Gdk.KEY_Escape:
+            self.close()
+            return True
+        return False
+
+    def do_dispose(self) -> None:
+        self._disconnect_theme()
+
+    def _sync_theme(self, *_args) -> None:
+        if self.style_manager.get_dark():
+            self.theme_root.add_css_class("dark")
+        else:
+            self.theme_root.remove_css_class("dark")

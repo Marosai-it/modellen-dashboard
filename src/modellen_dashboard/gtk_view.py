@@ -26,7 +26,6 @@ from .settings import DEFAULT_THEME, THEMES  # noqa: E402
 from .view import CAP_KEYS, Row, RouteStatus, fmt_event, row_matches  # noqa: E402
 from .view import BudgetSummary as BudgetSummaryModel  # noqa: E402
 from .view import SnapshotSummary as SnapshotSummaryModel  # noqa: E402
-from .view import _format_timestamp  # noqa: E402
 
 
 class HistoryView(Gtk.ScrolledWindow):
@@ -216,7 +215,10 @@ class RouteStatusButton(Gtk.Button):
 
 
 class BudgetButton(Gtk.Button):
-    """Eén rustige budgetknop in de samenvattingsband; per-route details in een popover."""
+    """Budgetknop rechtsboven in de samenvattingsband (WO-6.47).
+
+    Klik opent een centraal dialog (WO-6.48) — de knop zelf heeft geen popover.
+    """
 
     def __init__(self):
         super().__init__()
@@ -228,30 +230,9 @@ class BudgetButton(Gtk.Button):
         box.append(self._icon)
         box.append(label)
         self.set_child(box)
-        self._popover: Gtk.Popover | None = Gtk.Popover()
-        self._popover.set_parent(self)
-        self._content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        self._popover.set_child(self._content)
-        self.connect("clicked", BudgetButton._show_detail)
-
-    def _show_detail(self) -> None:
-        if self._popover is not None:
-            self._popover.popup()
-
-    def close_popover(self) -> None:
-        if self._popover is not None:
-            self._popover.popdown()
-            self._popover.unparent()
-            self._popover = None
-
-    def do_dispose(self) -> None:
-        self.close_popover()
 
     def set_budget(self, summary: BudgetSummaryModel) -> None:
-        self.close_popover()
-        self._popover = Gtk.Popover()
-        self._popover.set_parent(self)
-        self._popover.set_child(self._content)
+        """Alleen icoon/statusklasse/tooltip; de inhoud staat in het dialog."""
         warning = any(route.warning for route in summary.routes)
         if summary.status == "invalid" or warning:
             self._icon.set_from_icon_name("dialog-warning-symbolic")
@@ -265,54 +246,11 @@ class BudgetButton(Gtk.Button):
             self._icon.set_from_icon_name("dialog-information-symbolic")
             self.remove_css_class("status-success")
             self.remove_css_class("status-error")
-        while (child := self._content.get_first_child()) is not None:
-            self._content.remove(child)
-        lines: list[str] = []  # platte tekst voor tooltip en accessible label
-
-        def add_label(text: str, *, bold: bool = False, indent: bool = False) -> None:
-            item = Gtk.Label.new(("    " if indent else "") + text)
-            item.set_xalign(0)
-            item.set_wrap(True)
-            item.set_max_width_chars(46)
-            if bold:
-                attrs = Pango.AttrList()
-                attrs.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
-                item.set_attributes(attrs)
-            self._content.append(item)
-
         if summary.status != "ok":
-            add_label(summary.message)
-            lines.append(summary.message)
+            lines = [summary.message]
         else:
-            if summary.message:
-                add_label(summary.message)
-                lines.append(summary.message)
-            for route in summary.routes:
-                headline = f"{route.label}: {route.headline}"
-                add_label(headline, bold=True)
-                lines.append(headline)
-                for detail in route.details:
-                    add_label(detail, indent=True)
-                    lines.append(detail)
-                if route.warning:
-                    row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-                    row.append(Gtk.Image.new_from_icon_name("dialog-warning-symbolic"))
-                    warning_label = Gtk.Label.new(route.warning)
-                    warning_label.set_xalign(0)
-                    warning_label.set_wrap(True)
-                    warning_label.set_max_width_chars(44)
-                    row.append(warning_label)
-                    self._content.append(row)
-                    lines.append("Waarschuwing: " + route.warning)
-            if summary.checked_at:
-                line = f"Laatste check: {_format_timestamp(summary.checked_at, full=True)}"
-                add_label(line)
-                lines.append(line)
-            updated = _format_timestamp(summary.updated_at, full=True) if summary.updated_at else "nooit"
-            line = f"Laatste write: {updated}" + (" · verouderd" if summary.stale else "")
-            add_label(line)
-            lines.append(line)
-        self.set_tooltip_text(lines[0] if lines else "Budget")
+            lines = [f"{route.label}: {route.headline}" for route in summary.routes]
+        self.set_tooltip_text("Budget — " + (lines[0] if lines else ""))
         self.update_property([Gtk.AccessibleProperty.LABEL], ["Budget. " + " ".join(lines[:3])])
 
 

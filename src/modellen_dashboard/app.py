@@ -214,7 +214,7 @@ def main(argv: list[str] | None = None) -> int:
         SnapshotSummary,
         build_events_expander,
     )
-    from .detail_view import ModelDetailDialog  # noqa: PLC0415
+    from .detail_view import BudgetDialog, ModelDetailDialog  # noqa: PLC0415
 
     class DashboardApp(Adw.Application):
         def __init__(self, state_dir: Path):
@@ -228,6 +228,7 @@ def main(argv: list[str] | None = None) -> int:
             self.updating = False
             self.update_dialog = None
             self.detail_dialog = None
+            self.budget_dialog = None
 
         def do_activate(self):
             if self.window is not None:
@@ -278,6 +279,7 @@ def main(argv: list[str] | None = None) -> int:
             switcher.set_halign(Gtk.Align.CENTER)
 
             self.summary_band = SnapshotSummary()
+            self.summary_band.budget_button.connect("clicked", self._open_budget)
             self.operation_banner = OperationBanner()
             self.events_expander = build_events_expander(
                 [], total_count=0, read_ids=set(), on_change=self._on_events_change
@@ -369,6 +371,19 @@ def main(argv: list[str] | None = None) -> int:
         def _detail_closed(self, dialog) -> None:
             if self.detail_dialog is dialog:
                 self.detail_dialog = None
+
+        def _open_budget(self, *_args) -> None:
+            """Budget opent als centraal dialog, zoals de model-Details-knop."""
+            state = load_budget(self.state_dir / "budget.json")
+            summary = build_budget_summary(state, datetime.now(timezone.utc))
+            if self.budget_dialog is not None:
+                self.budget_dialog.close()
+            self.budget_dialog = BudgetDialog(summary, on_close=self._budget_closed)
+            self.budget_dialog.present(self.window)
+
+        def _budget_closed(self, dialog) -> None:
+            if self.budget_dialog is dialog:
+                self.budget_dialog = None
 
         def _on_events_change(self, new_read: set[str]):
             """Herlaad inbox en Geschiedenis uit dezelfde actuele history en read-state."""
