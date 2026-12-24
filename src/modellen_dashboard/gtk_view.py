@@ -265,30 +265,53 @@ class BudgetButton(Gtk.Button):
             self._icon.set_from_icon_name("dialog-information-symbolic")
             self.remove_css_class("status-success")
             self.remove_css_class("status-error")
-        lines: list[str] = []
-        if summary.status != "ok":
-            lines.append(summary.message)
-        else:
-            if summary.message:
-                lines.append(summary.message)
-            for route in summary.routes:
-                lines.append(f"{route.label}: {route.amounts}")
-                if route.available:
-                    lines.append(f"  Reset: {route.reset} · {route.payg}")
-                if route.warning:
-                    lines.append(f"  Waarschuwing: {route.warning}")
-            if summary.checked_at:
-                lines.append(f"Laatste check: {_format_timestamp(summary.checked_at, full=True)}")
-            updated = _format_timestamp(summary.updated_at, full=True) if summary.updated_at else "nooit"
-            lines.append(f"Laatste write: {updated}" + (" · verouderd" if summary.stale else ""))
         while (child := self._content.get_first_child()) is not None:
             self._content.remove(child)
-        for text in lines:
-            item = Gtk.Label.new(text)
+        lines: list[str] = []  # platte tekst voor tooltip en accessible label
+
+        def add_label(text: str, *, bold: bool = False, indent: bool = False) -> None:
+            item = Gtk.Label.new(("    " if indent else "") + text)
             item.set_xalign(0)
             item.set_wrap(True)
             item.set_max_width_chars(46)
+            if bold:
+                attrs = Pango.AttrList()
+                attrs.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
+                item.set_attributes(attrs)
             self._content.append(item)
+
+        if summary.status != "ok":
+            add_label(summary.message)
+            lines.append(summary.message)
+        else:
+            if summary.message:
+                add_label(summary.message)
+                lines.append(summary.message)
+            for route in summary.routes:
+                headline = f"{route.label}: {route.headline}"
+                add_label(headline, bold=True)
+                lines.append(headline)
+                for detail in route.details:
+                    add_label(detail, indent=True)
+                    lines.append(detail)
+                if route.warning:
+                    row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+                    row.append(Gtk.Image.new_from_icon_name("dialog-warning-symbolic"))
+                    warning_label = Gtk.Label.new(route.warning)
+                    warning_label.set_xalign(0)
+                    warning_label.set_wrap(True)
+                    warning_label.set_max_width_chars(44)
+                    row.append(warning_label)
+                    self._content.append(row)
+                    lines.append("Waarschuwing: " + route.warning)
+            if summary.checked_at:
+                line = f"Laatste check: {_format_timestamp(summary.checked_at, full=True)}"
+                add_label(line)
+                lines.append(line)
+            updated = _format_timestamp(summary.updated_at, full=True) if summary.updated_at else "nooit"
+            line = f"Laatste write: {updated}" + (" · verouderd" if summary.stale else "")
+            add_label(line)
+            lines.append(line)
         self.set_tooltip_text(lines[0] if lines else "Budget")
         self.update_property([Gtk.AccessibleProperty.LABEL], ["Budget. " + " ".join(lines[:3])])
 

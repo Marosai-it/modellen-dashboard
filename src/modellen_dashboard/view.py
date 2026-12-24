@@ -5,7 +5,7 @@ import re
 from collections.abc import Collection
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from .budget import BudgetState
@@ -1030,9 +1030,8 @@ class BudgetRouteSummary:
     route: str
     label: str
     available: bool
-    amounts: str
-    reset: str
-    payg: str
+    headline: str  # bv. "Rest 12.32 EUR van 25.50 EUR" of "Niet beschikbaar."
+    details: list[str]  # bv. ["Gebruikt 13.18 EUR · 51.7%", "Reset: 1 jan 2027 · 01:00 CET · PAYG uit"]
     warning: str
 
 
@@ -1047,10 +1046,18 @@ class BudgetSummary:
     routes: list[BudgetRouteSummary]
 
 
-def _budget_amount(value: Decimal | None, currency: str | None) -> str:
+def _budget_money(value: Decimal | None, currency: str | None) -> str:
+    """Bedrag consistent op centen; percentage apart op 1 decimaal."""
     if value is None:
         return "onbekend"
-    return f"{value} {currency}" if currency else f"{value} (valuta onbekend)"
+    quantized = value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return f"{quantized} {currency}" if currency else f"{quantized} (valuta onbekend)"
+
+
+def _budget_percent(value: Decimal | None) -> str:
+    if value is None:
+        return "onbekend"
+    return f"{value.quantize(Decimal('0.1'), rounding=ROUND_HALF_UP)}%"
 
 
 def build_budget_summary(
@@ -1081,15 +1088,15 @@ def build_budget_summary(
     for route in state.routes:
         label = BUDGET_ROUTE_LABELS.get(route.route, route.route)
         if route.status != "ok":
-            routes.append(BudgetRouteSummary(route.route, label, False, "Niet beschikbaar.", "", "", ""))
+            routes.append(BudgetRouteSummary(route.route, label, False, "Niet beschikbaar.", [], ""))
             continue
-        pct = f"{route.usage_percentage}%" if route.usage_percentage is not None else "onbekend"
-        amounts = (
-            f"Rest {_budget_amount(route.remaining, state.currency)} van {_budget_amount(route.initial, state.currency)}"
-            f" · gebruikt {_budget_amount(route.used, state.currency)} · {pct}"
-        )
+        headline = f"Rest {_budget_money(route.remaining, state.currency)} van {_budget_money(route.initial, state.currency)}"
         reset = _format_timestamp(route.reset_at, full=True) if route.reset_at else "Resetmoment onbekend"
         payg = {True: "PAYG aan", False: "PAYG uit"}.get(route.payg_enabled, "PAYG onbekend")
+        details = [
+            f"Gebruikt {_budget_money(route.used, state.currency)} · {_budget_percent(route.usage_percentage)}",
+            f"Reset: {reset} · {payg}",
+        ]
         warning = ""
         if (
             route.payg_enabled is False
@@ -1099,7 +1106,7 @@ def build_budget_summary(
             and route.remaining < low_fraction * route.initial
         ):
             warning = "Lage rest zonder PAYG: een 402-melding is mogelijk vóór de reset."
-        routes.append(BudgetRouteSummary(route.route, label, True, amounts, reset, payg, warning))
+        routes.append(BudgetRouteSummary(route.route, label, True, headline, details, warning))
     return BudgetSummary("ok", " ".join(messages), state.currency, state.checked_at, state.updated_at, stale, routes)
 
 
@@ -1116,10 +1123,9 @@ def dump_budget(summary: BudgetSummary) -> str:
     if summary.stale:
         lines.append("  Verouderd: ja")
     for route in summary.routes:
-        lines.append(f"  {route.label}: {route.amounts}")
-        if route.available:
-            lines.append(f"    Reset: {route.reset}")
-            lines.append(f"    {route.payg}")
+        lines.append(f"  {route.label}: {route.headline}")
+        for detail in route.details:
+            lines.append(f"    {detail}")
         if route.warning:
             lines.append(f"    Waarschuwing: {route.warning}")
     return "\n".join(lines)

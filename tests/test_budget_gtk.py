@@ -44,12 +44,14 @@ def _state(**changes) -> BudgetState:
     return BudgetState(**data)
 
 
-def _labels(button: BudgetButton) -> list[str]:
+def _labels(widget) -> list[str]:
     texts = []
-    child = button._content.get_first_child()
+    child = widget.get_first_child() if hasattr(widget, "get_first_child") else None
     while child is not None:
         if isinstance(child, Gtk.Label):
             texts.append(child.get_text())
+        else:
+            texts.extend(_labels(child))
         child = child.get_next_sibling()
     return texts
 
@@ -58,7 +60,7 @@ def test_missing_state_shows_message_without_error_style():
     button = BudgetButton()
     button.set_budget(build_budget_summary(BudgetState(status="missing"), NOW))
     assert "ontbreekt" in button.get_tooltip_text()
-    assert any("ontbreekt" in text for text in _labels(button))
+    assert any("ontbreekt" in text for text in _labels(button._content))
     assert not button.has_css_class("status-error")
     assert button._icon.get_icon_name() == "dialog-information-symbolic"
 
@@ -68,11 +70,12 @@ def test_ok_state_with_low_remaining_warns_with_icon_and_text():
     button.set_budget(build_budget_summary(_state(), NOW))
     assert button.has_css_class("status-error")
     assert button._icon.get_icon_name() == "dialog-warning-symbolic"
-    texts = _labels(button)
-    assert any(text.startswith("API: Rest 0.30 USD van 10.00 USD") for text in texts)
+    texts = _labels(button._content)
+    assert any(text == "API: Rest 0.30 USD van 10.00 USD" for text in texts)
+    assert any(text.startswith("    Gebruikt 9.70 USD · 97.0%") for text in texts)
     assert any("PAYG uit" in text for text in texts)
-    assert any("Waarschuwing:" in text and "402" in text for text in texts)
-    assert any(text.startswith("Vibe: Niet beschikbaar.") for text in texts)
+    assert any("402" in text for text in texts)  # waarschuwingsrij met icoon
+    assert any(text == "Vibe: Niet beschikbaar." for text in texts)
     assert any("Laatste check:" in text for text in texts)
 
 
@@ -85,7 +88,7 @@ def test_ok_state_without_warning_is_success_styled():
     button.set_budget(build_budget_summary(state, NOW))
     assert button.has_css_class("status-success")
     assert button._icon.get_icon_name() == "emblem-ok-symbolic"
-    texts = _labels(button)
+    texts = _labels(button._content)
     assert any("PAYG aan" in text for text in texts)
     assert not any("Waarschuwing:" in text for text in texts)
     assert any("Resetmoment onbekend" in text for text in texts)
@@ -95,7 +98,7 @@ def test_stale_state_is_marked():
     state = _state(updated_at="2026-12-20T09:00:00+00:00", error="network")
     button = BudgetButton()
     button.set_budget(build_budget_summary(state, NOW))
-    texts = _labels(button)
+    texts = _labels(button._content)
     assert any("network" in text for text in texts)
     assert any("verouderd" in text for text in texts)
 
@@ -104,14 +107,14 @@ def test_invalid_state_warns():
     button = BudgetButton()
     button.set_budget(build_budget_summary(BudgetState(status="invalid", error="invalid_state"), NOW))
     assert button.has_css_class("status-error")
-    assert any("onleesbaar" in text for text in _labels(button))
+    assert any("onleesbaar" in text for text in _labels(button._content))
 
 
 def test_repeated_updates_rebuild_popover_cleanly():
     button = BudgetButton()
     button.set_budget(build_budget_summary(_state(), NOW))
     button.set_budget(build_budget_summary(BudgetState(status="missing"), NOW))
-    assert any("ontbreekt" in text for text in _labels(button))
+    assert any("ontbreekt" in text for text in _labels(button._content))
     button.close_popover()
     button.close_popover()  # idempotent
     button.set_budget(build_budget_summary(_state(), NOW))

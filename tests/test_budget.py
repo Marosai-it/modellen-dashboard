@@ -183,15 +183,21 @@ def test_summary_ok_formats_amounts(tmp_path: Path):
     assert summary.stale is False
     api = summary.routes[0]
     assert api.label == "API" and api.available
-    assert "Rest 4.50 USD van 10.00 USD" in api.amounts
-    assert "gebruikt 5.50 USD" in api.amounts
-    assert "55.0%" in api.amounts
-    assert api.payg == "PAYG aan"
-    assert api.reset != "Resetmoment onbekend"
+    assert api.headline == "Rest 4.50 USD van 10.00 USD"
+    assert api.details[0] == "Gebruikt 5.50 USD · 55.0%"
+    assert api.details[1].startswith("Reset: ") and api.details[1].endswith("PAYG aan")
+    assert "Resetmoment onbekend" not in api.details[1]
     vibe = summary.routes[1]
     assert vibe.label == "Vibe"
-    assert vibe.payg == "PAYG onbekend"
-    assert vibe.reset == "Resetmoment onbekend"
+    assert vibe.details[1].endswith("PAYG onbekend")
+    assert "Resetmoment onbekend" in vibe.details[1]
+
+
+def test_summary_formats_money_to_cents_and_percent_to_one_decimal(tmp_path: Path):
+    payload = _payload(budgets=[_route(initial="25.5", used="13.18", remaining="12.32", usage_percentage="51.70073417")])
+    route = _summary(tmp_path, payload).routes[0]
+    assert route.headline == "Rest 12.32 USD van 25.50 USD"
+    assert route.details[0] == "Gebruikt 13.18 USD · 51.7%"
 
 
 def test_summary_warning_only_when_low_and_no_payg(tmp_path: Path):
@@ -211,7 +217,7 @@ def test_summary_warning_only_when_low_and_no_payg(tmp_path: Path):
 def test_summary_over_budget_shows_negative_remaining(tmp_path: Path):
     payload = _payload(budgets=[_route(usage_percentage="150.0", used="15.00", remaining="-5.00", payg_enabled=False)])
     route = _summary(tmp_path, payload).routes[0]
-    assert "-5.00 USD" in route.amounts
+    assert "-5.00 USD" in route.headline
     assert route.warning != ""
 
 
@@ -230,8 +236,8 @@ def test_summary_stale_and_error_message(tmp_path: Path):
 
 def test_summary_unknown_currency_has_no_eur(tmp_path: Path):
     route = _summary(tmp_path, _payload(currency=None)).routes[0]
-    assert "valuta onbekend" in route.amounts
-    assert "EUR" not in route.amounts
+    assert "valuta onbekend" in route.headline
+    assert "EUR" not in route.headline
 
 
 def test_dump_budget_ok_and_missing(tmp_path: Path, capsys):
