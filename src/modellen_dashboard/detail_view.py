@@ -657,11 +657,7 @@ class BudgetDialog(_DIALOG_BASE):
         self.theme_root.add_css_class("dashboard")
         header = Adw.HeaderBar()
         header.set_title_widget(Adw.WindowTitle.new("Budget", ""))
-        close_button = Gtk.Button.new_with_label("✕")
-        close_button.set_tooltip_text("Sluiten")
-        close_button.set_valign(Gtk.Align.CENTER)
-        close_button.connect("clicked", lambda *_args: self.close())
-        header.pack_end(close_button)
+        # geen extra ✕: een gecentreerd dialog heeft zelf al een sluitknop (WO-6.49)
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16)
         content.add_css_class("dashboard-content")

@@ -115,7 +115,8 @@ def test_budget_dialog_content_and_close_buttons():
     assert "Vibe: Niet beschikbaar." in texts
     assert any(t.startswith("Laatste check:") for t in texts)
     assert any(t.startswith("Laatste write:") for t in texts)
-    assert "✕" in texts and "Sluiten" in texts  # header-X en bottom-knop
+    assert "Sluiten" in texts  # bottom-knop; de dialog heeft zelf al een X (WO-6.49)
+    assert "✕" not in texts
     dialog.present()
     dialog.close()
 
