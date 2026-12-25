@@ -31,6 +31,16 @@ class _FakeConnection:
         pass
 
 
+class _RecConnection(_FakeConnection):
+    """Registreert de laatste connectie zodat tests de Authorization-header kunnen asserten."""
+
+    last = None
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        _RecConnection.last = self
+
+
 def test_api_models_standalone_met_env_key(monkeypatch):
     monkeypatch.setenv("MISTRAL_API_KEY", "test-key-123")
     monkeypatch.delenv("MISTRAL_BUDGET_KEY", raising=False)
@@ -46,6 +56,28 @@ def test_api_models_zonder_key(monkeypatch):
     monkeypatch.delenv("MISTRAL_BUDGET_KEY", raising=False)
     ids, error = sources.api_models()
     assert ids == [] and "API-key ontbreekt" in error
+
+
+def test_api_models_verkiest_api_key_boven_budget_key(monkeypatch):
+    """WO-6.51: bij beide keys wint MISTRAL_API_KEY; de budget-key is fallback."""
+    monkeypatch.setenv("MISTRAL_API_KEY", "api-key-123")
+    monkeypatch.setenv("MISTRAL_BUDGET_KEY", "budget-key-456")
+    monkeypatch.setattr(sources, "_mistral_route", lambda: None)
+    monkeypatch.setattr(sources.http.client, "HTTPSConnection", _RecConnection)
+    _ids, error = sources.api_models()
+    assert error == ""
+    assert _RecConnection.last.requested[2]["Authorization"] == "Bearer api-key-123"
+
+
+def test_api_models_budget_key_als_fallback(monkeypatch):
+    """WO-6.51: zonder MISTRAL_API_KEY wordt de budget-key gebruikt."""
+    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
+    monkeypatch.setenv("MISTRAL_BUDGET_KEY", "budget-key-456")
+    monkeypatch.setattr(sources, "_mistral_route", lambda: None)
+    monkeypatch.setattr(sources.http.client, "HTTPSConnection", _RecConnection)
+    _ids, error = sources.api_models()
+    assert error == ""
+    assert _RecConnection.last.requested[2]["Authorization"] == "Bearer budget-key-456"
 
 
 def test_oidc_zonder_vibe_degradeert(monkeypatch):

@@ -1,6 +1,6 @@
 """Modelbronnen per route.
 
-- API-route: standalone (stdlib + env key MISTRAL_BUDGET_KEY/MISTRAL_API_KEY) — werkt zonder Vibe.
+- API-route: standalone (stdlib + env key MISTRAL_API_KEY, fallback MISTRAL_BUDGET_KEY) — werkt zonder Vibe.
 - OIDC-route: optioneel, via ~/.local/lib/mistral_route.py (Vibe-interne credential-API).
   Zonder Vibe/mistral_route → ([], melding); de rest van het dashboard blijft werken.
 - Catalogus: Vibe's cache-bestand (optioneel; bij ontbreken: leeg met error).
@@ -112,7 +112,8 @@ def _model_ids(payload: Any) -> list[str]:
 
 def api_models() -> tuple[list[str], str]:
     """Model-ID's via GET /v1/models met API-key (standalone, stdlib). Retourneert (ids, error)."""
-    key = os.environ.get("MISTRAL_BUDGET_KEY") or os.environ.get("MISTRAL_API_KEY") or ""
+    # API-key eerst; de budget-key is alleen fallback (die kan andere rechten hebben)
+    key = os.environ.get("MISTRAL_API_KEY") or os.environ.get("MISTRAL_BUDGET_KEY") or ""
     if not key:
         return [], "API-key ontbreekt (zet MISTRAL_API_KEY of MISTRAL_BUDGET_KEY)"
     # als mistral_route aanwezig is, die gebruiken (zelfde gedrag); anders direct stdlib
