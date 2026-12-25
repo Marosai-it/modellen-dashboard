@@ -1,12 +1,14 @@
 # NEXT_SESSION — modellen-dashboard (working memory)
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 > Repository-visibility: **private** sinds 2026-12-20. Oudere vermeldingen van een publieke repo zijn historisch; de strikte secret- en sharing-regels blijven bindend.
 >
 > Voltooide work orders zijn gearchiveerd in `docs/archive/` (zie `docs/archive/NEXT_SESSION-2026-12-22.md` voor WO-1.1 t/m WO-6.39). Houd dit bestand kort: alleen de actieve work order + het slotblok. Archiveer voltooide orders na elke sessie — dit bestand is de leeslijst van elke agent.
 
 ## Work orders
+
+- [x] **WO-6.50 setup.sh env-behoud bij key-invoer** — ✅ 2026-12-25 (publieke review): interactieve API-key-invoer overschreef het hele `~/.config/mistral/env`, waardoor een aanwezige `MISTRAL_BUDGET_KEY` gewist werd. Fix: temp-file merge die bestaande regels behoudt; alleen een oude (export-)`MISTRAL_API_KEY=`-regel wordt vervangen; header-comment bijgewerkt. Tests: 2 nieuwe regressietests in `tests/test_setup.py` (budget-regel behouden; export-variant vervangen zonder duplicaat); negatieve check op oude code: beide falen. Verificatie: 389 tests groen, secret-scan schoon, `git diff --check` schoon. Commit `c9e579b` (lokaal).
 
 - [x] **WO-6.40 Documentatie-actualisatie** — ✅ 2026-12-22: bestaande docs gecorrigeerd voor push-/CI-status, latency-loader/aggregatie/CLI/GTK, visuele acceptatie, modulelijst en README/SECURITY-state-informatie. De architectuurdataflow bevat nu optionele gesanitiseerde latency-imports; push ranges en close-outcommits zijn exact gemaakt en WO-6.32 is tijdgebonden. Geen featurewijziging of nieuw Voxtral-backlogitem. Verificatie: statement-audit, `git diff --check`, 294 volledige tests, secret-scan schoon en onafhankelijke re-review **SHIP** nadat vijf reviewbevindingen zijn opgelost. Diff: 41 toevoegingen/35 verwijderingen = 76 regels. Feature-commit `da7e14c` en deze docs-only close-out zijn lokaal; niets is gepusht.
 
