@@ -4,7 +4,8 @@
 # 1. controleert dependencies (python3 + PyGObject met GTK4/libadwaita, git, systemd user session)
 # 2. vraagt interactief eenmalig om een Mistral API-key en schrijft die naar
 #    ~/.config/mistral/env (0600, buiten de repo — de launchers sourcen die bron;
-#    de key komt nooit in argv, logs of de repo). Non-interactief (geen tty)
+#    de key komt nooit in argv, logs of de repo; bestaande regels zoals
+#    MISTRAL_BUDGET_KEY blijven behouden). Non-interactief (geen tty)
 #    prompt het script niet en raakt de env-bron niet aan.
 # 3. draait install.sh (desktop-launcher + systemd user units)
 # 4. systemctl --user daemon-reload + enable --now van collect + quick timers;
@@ -77,7 +78,16 @@ if [ "$key_present" -eq 0 ] && [ "$oidc_available" -eq 0 ] && [ "$interactive" -
     chmod 700 "$env_dir"
     # enkele quotes in de key escapen; de key zelf komt nooit in argv of logs
     escaped="${api_key//\'/\'\\\'\'}"
-    printf 'MISTRAL_API_KEY='"'"'%s'"'"'\n' "$escaped" > "$env_file"
+    # bestaande regels behouden (o.a. MISTRAL_BUDGET_KEY); alleen een oude
+    # API-key-regel vervangen, nooit het hele bestand overschrijven
+    tmp_env="$env_file.tmp"
+    if [ -f "$env_file" ]; then
+      grep -vE '^(export )?MISTRAL_API_KEY=' "$env_file" > "$tmp_env" || true
+    else
+      : > "$tmp_env"
+    fi
+    printf 'MISTRAL_API_KEY='"'"'%s'"'"'\n' "$escaped" >> "$tmp_env"
+    mv "$tmp_env" "$env_file"
     chmod 600 "$env_file"
     echo "OK: key weggeschreven naar $env_file (0600)."
     key_present=1

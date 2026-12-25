@@ -127,3 +127,40 @@ def test_setup_interactive_empty_answer_leaves_env_untouched(tmp_path: Path):
 def test_setup_script_passes_bash_syntax_check():
     result = subprocess.run(["bash", "-n", str(ROOT / "setup.sh")], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+def test_setup_interactive_preserves_existing_env_lines(tmp_path: Path):
+    """WO-6.50: een bestaande MISTRAL_BUDGET_KEY mag niet gewist worden bij key-invoer."""
+    repo = tmp_path / "repo"
+    _copy_checkout(repo)
+    home = tmp_path / "home"
+    env_dir = home / ".config/mistral"
+    env_dir.mkdir(parents=True)
+    env_file = env_dir / "env"
+    env_file.write_text("MISTRAL_BUDGET_KEY='budget-key-456'\n", encoding="utf-8")
+    result = _run_setup(repo, home, "--skip-deps", "--no-collect", stdin=b"testkey-123\n", interactive=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    content = env_file.read_text(encoding="utf-8")
+    assert "MISTRAL_BUDGET_KEY='budget-key-456'" in content
+    assert "MISTRAL_API_KEY='testkey-123'" in content
+    assert stat.S_IMODE(env_file.stat().st_mode) == 0o600
+
+
+def test_setup_interactive_replaces_existing_api_key_line(tmp_path: Path):
+    """WO-6.50: een bestaande (export-)API-key-regel wordt vervangen, niet gedupliceerd."""
+    repo = tmp_path / "repo"
+    _copy_checkout(repo)
+    home = tmp_path / "home"
+    env_dir = home / ".config/mistral"
+    env_dir.mkdir(parents=True)
+    env_file = env_dir / "env"
+    env_file.write_text(
+        "export MISTRAL_API_KEY='oud'\nMISTRAL_BUDGET_KEY='budget-key-456'\n", encoding="utf-8"
+    )
+    result = _run_setup(repo, home, "--skip-deps", "--no-collect", stdin=b"nieuw-123\n", interactive=True)
+    assert result.returncode == 0, result.stdout + result.stderr
+    content = env_file.read_text(encoding="utf-8")
+    assert content.count("MISTRAL_API_KEY=") == 1
+    assert "MISTRAL_API_KEY='nieuw-123'" in content
+    assert "oud" not in content
+    assert "MISTRAL_BUDGET_KEY='budget-key-456'" in content
