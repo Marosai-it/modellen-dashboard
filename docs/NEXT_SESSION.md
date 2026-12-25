@@ -2,12 +2,13 @@
 
 Last updated: 2026-12-25
 
-> Repository-visibility: **private** sinds 2026-12-20. Oudere vermeldingen van een publieke repo zijn historisch; de strikte secret- en sharing-regels blijven bindend.
+> Repository-visibility: **publiek** sinds 2026-12-25 (private van 2026-12-20 t/m 2026-12-24). De strikte secret- en sharing-regels blijven bindend.
 >
 > Voltooide work orders zijn gearchiveerd in `docs/archive/` (zie `docs/archive/NEXT_SESSION-2026-12-22.md` voor WO-1.1 t/m WO-6.39). Houd dit bestand kort: alleen de actieve work order + het slotblok. Archiveer voltooide orders na elke sessie — dit bestand is de leeslijst van elke agent.
 
 ## Work orders
 
+- [x] **WO-6.52 visibility-docs actualiseren** — ✅ 2026-12-25 (mens: repo is weer publiek): feitelijke visibility-vermeldingen bijgewerkt in AGENTS.md, README.md, CONTRIBUTING.md, SECURITY.md, docs/NORMS.md (regel 9 + DoD), docs/INDEX.md, docs/PUBLIC_REPO.md, docs/BACKLOG.md (MD-019) en de header van dit bestand. Sharing-regels ongewijzigd bindend; historische archiefdocs en andere betekenissen van 'private' (private state-dir, private Vibe-API) ongemoeid. Verificatie: volledige suite groen incl. docs-consistency guard, secret-scan schoon, `git diff --check` schoon. Push volgt na mens-goedkeuring.
 - [x] **WO-6.51 API-key vóór budget-key in api_models()** — ✅ 2026-12-25 (publieke review): `sources.py` gebruikte `MISTRAL_BUDGET_KEY` vóór `MISTRAL_API_KEY`; de budget-key kan andere rechten hebben. Fix: volgorde omgedraaid (API-key eerst, budget-key fallback), docstring + why-comment bijgewerkt. Tests: 2 nieuwe tests in `tests/test_sources_standalone.py` die de Authorization-header asserten (beide keys → API-key; alleen budget-key → fallback); negatieve check: precedentie-test faalt op oude code. Verificatie: 389 tests groen, secret-scan schoon. Commits `ba31ca8` + close-out `e2043ba`; gepusht 2026-12-25.
 - [x] **WO-6.50 setup.sh env-behoud bij key-invoer** — ✅ 2026-12-25 (publieke review): interactieve API-key-invoer overschreef het hele `~/.config/mistral/env`, waardoor een aanwezige `MISTRAL_BUDGET_KEY` gewist werd. Fix: temp-file merge die bestaande regels behoudt; alleen een oude (export-)`MISTRAL_API_KEY=`-regel wordt vervangen; header-comment bijgewerkt. Tests: 2 nieuwe regressietests in `tests/test_setup.py` (budget-regel behouden; export-variant vervangen zonder duplicaat); negatieve check op oude code: beide falen. Verificatie: 389 tests groen, secret-scan schoon, `git diff --check` schoon. Commits `c9e579b` + close-out `68513d4`; gepusht 2026-12-25.
 
@@ -50,4 +51,4 @@ Na WO-6.41 is de private latency-producer (MD-002) de volgende kandidaat en vere
 - Eenmalige force-push uitgevoerd door de mens (project-guard blokkeert force-push voor agents); geverifieerd: remote `main` == lokale HEAD `e2043ba`, remote branch `vibe/speed-up-agents-01be27` verwijderd, lokale `publish`-branch verwijderd. WO-6.50 en WO-6.51 zijn meegapusht.
 - Vibe co-author trailers in commit-teksten blijven bewust staan (mens-besluit 2026-12-25: Mistral's eigen standaard-trailer).
 - CI-status (GitHub Actions) na deze push is niet door de agent uit te lezen — de mens controleert de Actions-tab. Bij rode CI: stop en rapporteer (NORMS regel 11).
-- Open: WO-6.52 (docs: verouderde "private"-vermeldingen actualiseren) wacht op mens-besluit; Update-knop blijft ongewijzigd (mens-besluit 2026-12-25, geen commit nodig).
+- WO-6.52 (visibility-docs) uitgevoerd (push volgt na mens-goedkeuring); Update-knop blijft ongewijzigd (mens-besluit 2026-12-25). Open verificatiepunt voor later: key-volgorde binnen `~/.local/lib/mistral_route.py` zelf (buit de repo; het INDEX-weetje beschrijft die lib).

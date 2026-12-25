@@ -3,9 +3,9 @@
 > Entry point van deze repo. Elke AI-sessie (Vibe) leest dit bestand automatisch bij startup.
 > Houd dit bestand kort: leesvolgorde + autoriteitsrangorde. De inhoud staat in docs/ — geen duplicatie (context-budget).
 
-## ⚠️ DIT PROJECT IS PRIVATE OP GITHUB
+## ⚠️ DIT PROJECT IS PUBLIEK OP GITHUB — strikte regels blijven bindend
 
-Deze repo is private op `github.com/Marosai-it/modellen-dashboard` (visibility gewijzigd op 2026-12-20). Elke agent die hier werkt volgt dezelfde strikte regels, ook bij latere publieke deling:
+Deze repo staat publiek op `github.com/Marosai-it/modellen-dashboard` (private van 2026-12-20 t/m 2026-12-24, weer publiek sinds 2026-12-25). Elke agent die hier werkt volgt dezelfde strikte regels, ongeacht de visibility:
 
 - **Nooit** private namen, private mappen/paden (`/home/<user>/...`), interne IPs/hosts, keys/tokens of persoonlijke notities committen.
 - **Nooit** runtime-state committen: state zit in `~/.local/state/` (buiten de repo); `docs/sessions/` (persoonlijke sessielogs) is gitignored en blijft lokaal.

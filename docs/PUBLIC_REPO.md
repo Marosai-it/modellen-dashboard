@@ -1,6 +1,6 @@
 # Publiceren op GitHub — historische analyse en beslissing (2026-12-20)
 
-> Actuele visibility: de repo is sinds 2026-12-20 **private**. De audit en publicatieanalyse hieronder zijn historisch; de strikte secret- en sharing-regels blijven bindend bij latere publieke deling. De beslissing, checklist en push-workflow onderaan blijven leidend voor pushes naar `origin`.
+> Actuele visibility: de repo is sinds 2026-12-25 weer **publiek** (private van 2026-12-20 t/m 2026-12-24). De audit en publicatieanalyse hieronder zijn historisch; de strikte secret- en sharing-regels blijven bindend. De beslissing, checklist en push-workflow onderaan blijven leidend voor pushes naar `origin`.
 
 Vraag van de mens: modellen-dashboard in een publieke GitHub-repo — handig? Wat moet er veranderen? Wat publiceren we? Waarom wel/niet?
 

@@ -5,7 +5,7 @@ Bedankt dat je wilt bijdragen! Dit project volgt zijn eigen werkafspraken (zie `
 - **Tests zijn de spec**: voeg tests toe vóór of mét je change; `python3 -m pytest -q` moet groen zijn (CI draait mee).
 - **Read-only naar Mistral**: geen POST/PUT/DELETE naar de API vanuit de tool (alleen GET: `/v1/models`, catalogus, prijzen).
 - **Nooit secrets** in code, docs, logs of commits (`.env` is gitignored; CI scant op secrets).
-- **Dit is een private repo**: ook geen private namen, `/home/<user>/`-paden, interne IP's/hosts of persoonlijke notities (sessielogs in `docs/sessions/` blijven lokaal, gitignored). Dezelfde regels blijven bij latere publieke deling bindend.
+- **Dit is een publieke repo**: ook geen private namen, `/home/<user>/`-paden, interne IP's/hosts of persoonlijke notities (sessielogs in `docs/sessions/` blijven lokaal, gitignored). Dezelfde regels blijven bindend ongeacht de visibility.
 - **Kleine PRs**: één change per PR, met een duidelijke titel; verwijs naar een issue als die er is.
 - Werk in het Nederlands of Engels — beide mag.
 

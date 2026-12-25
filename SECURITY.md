@@ -13,6 +13,6 @@ Please report suspected vulnerabilities privately to the maintainer or via GitHu
 - All runtime state (snapshots, history, read-state, settings, latency imports) lives in `~/.local/state/modellen-dashboard/` — outside the repository.
 - The budget design and latency implementation use sanitized local state only. Real amounts, account data, and unsanitized measurements stay out of git, CI, fixtures, logs, and screenshots; only sanitized latency imports may be aggregated and presented by the local UI/CLI.
 - **Never commit** `.env`, `~/.local/state/**`, `~/.vibe/**`, or anything containing keys/tokens. CI runs a secret scan on every push (`.github/workflows/ci.yml` → `scripts/check_secrets.py`).
-- **This repository is private** (visibility changed 2026-12-20): also never commit personal names, absolute `/home/<user>/` paths, internal IPs/hostnames, or personal notes (`docs/sessions/` is gitignored and stays local). These restrictions also apply to any future public sharing.
+- **This repository is public** (private from 2026-12-20 until 2026-12-24, public again since 2026-12-25): never commit personal names, absolute `/home/<user>/` paths, internal IPs/hostnames, or personal notes (`docs/sessions/` is gitignored and stays local). These restrictions apply regardless of repository visibility.
 
 If you believe a secret was committed, rotate it immediately at Mistral (console.mistral.ai) and then tell us so we can purge the history.

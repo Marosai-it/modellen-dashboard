@@ -1,8 +1,8 @@
 # INDEX — modellen-dashboard (llm-wiki)
 
-Last updated: 2026-12-22
+Last updated: 2026-12-25
 
-> Repository-visibility: **private** sinds 2026-12-20; secret- en sharing-regels blijven bindend.
+> Repository-visibility: **publiek** sinds 2026-12-25; secret- en sharing-regels blijven bindend.
 
 | Doc | Wat erin staat |
 |---|---|
@@ -18,7 +18,7 @@ Last updated: 2026-12-22
 | docs/REVIEW.md | review-rapportformat (sjabloon) |
 | docs/PUBLIC_REPO.md | publicatieanalyse, beslissing en push-workflow |
 | docs/EVENTS_REVIEW_BRIEF.md | historisch events-ontwerp; actuele status via MD-ID's in BACKLOG |
-| docs/sessions/ | sessielogs en ontwerpplannen — lokaal-only (gitignored; repo is private) |
+| docs/sessions/ | sessielogs en ontwerpplannen — lokaal-only (gitignored; sharing-regels zie NORMS regel 9) |
 | README.md | korte intro + run |
 | src/modellen_dashboard/ | code: collector/sources/prices/history/latency/budget/budget_collect/model/readstate/lifespan/view/detail_view/settings/updater/app/gtk_view |
 | tests/ | pytest spec |
